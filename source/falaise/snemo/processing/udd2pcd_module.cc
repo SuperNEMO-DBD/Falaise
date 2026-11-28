@@ -211,10 +211,11 @@ namespace snemo {
       _tracker_cell_ppt_ = new TH2F (Form("tracker_cell_ppt_%s",_pcd_output_tag_.c_str()), ";Cell;PPT (us)", 2034, 0, 2034, 200, 0, 100);
 
       // cluster histogram
-      _deltat_cluster_calo_ = new TH2F (Form("deltat_cluster_calo_%s",_pcd_output_tag_.c_str()), ";#DeltaT cluster-calo (us);", 712, 0, 712, 1500, -10, 10);
+      _deltat_cluster_calo_ = new TH2F (Form("deltat_cluster_calo_%s",_pcd_output_tag_.c_str()), ";OM;#DeltaT cluster-calo (us);", 712, 0, 712, 1500, -10, 10);
 
       // clusterized hits
       _clusterized_calo_hits_ = new TH1F (Form("clusterized_calo_hits_%s",_pcd_output_tag_.c_str()), ";OM;", 712, 0, 712);
+      _clusterized_calo_amplitude_spectrum_ = new TH2F (Form("clusterized_calo_amplitude_spectrum_%s",_pcd_output_tag_.c_str()), ";OM;Amplitude (mV)", 712, 0, 712, 1000, 0, 1000);
       _clusterized_anode_hits_ = new TH1F (Form("clusterized_anode_hits_%s",_pcd_output_tag_.c_str()), ";Cell;Anode hits", 2034, 0, 2034);
       _clusterized_both_cathode_hits_ = new TH1F (Form("clusterized_both_cathode_hits_%s",_pcd_output_tag_.c_str()), ";Cell;Both cathode hits", 2034, 0, 2034);
       _clusterized_bottom_cathode_hits_ = new TH1F (Form("clusterized_bottom_cathode_hits_%s",_pcd_output_tag_.c_str()), ";Cell;Bottom cathode hits", 2034, 0, 2034);
@@ -266,6 +267,7 @@ namespace snemo {
 
 	_deltat_cluster_calo_->Write("deltat_cluster_calo", TObject::kOverwrite);
 	_clusterized_calo_hits_->Write("clusterized_calo_hits", TObject::kOverwrite);
+	_clusterized_calo_amplitude_spectrum_->Write("clusterized_calo_amplitude_spectrum", TObject::kOverwrite);
 	_clusterized_anode_hits_->Write("clusterized_anode_hits", TObject::kOverwrite);
 	_clusterized_both_cathode_hits_->Write("clusterized_both_cathode_hits", TObject::kOverwrite);
 	_clusterized_bottom_cathode_hits_->Write("clusterized_bottom_cathode_hits", TObject::kOverwrite);
@@ -1822,6 +1824,9 @@ namespace snemo {
           const double deltat_cluster_first_anode_calo = cluster_first_anode_time - calo_time;
 	  _deltat_cluster_calo_->Fill(snemo::datamodel::om_num(pcd_calo_hit.get_geom_id()), deltat_cluster_first_anode_calo/CLHEP::microsecond);
 
+	  // if ((deltat_cluster_first_anode_calo > -0.85*CLHEP::microsecond) && (deltat_cluster_first_anode_calo < -0.83*CLHEP::microsecond))
+          //   DT_LOG_WARNING(get_logging_priority(), _current_event_id_ << " " << pcd_calo_hit.get_geom_id());
+
           if (deltat_cluster_first_anode_calo > _tracker_basic_cluster_deltat_calo_max_) continue;
           if (deltat_cluster_first_anode_calo < _tracker_basic_cluster_deltat_calo_min_) continue;
 
@@ -2011,6 +2016,8 @@ namespace snemo {
 	const datatools::properties & pcd_calo_hit_properties = pcd_calo_hit->get_auxiliaries();
 	if (pcd_calo_hit_properties.has_flag("pCD.clustering.clusterized")) {
 	  _clusterized_calo_hits_->Fill(snemo::datamodel::om_num(pcd_calo_hit->get_geom_id()));
+	  const int om_num = snemo::datamodel::om_num(pcd_calo_hit->get_geom_id());
+	  _clusterized_calo_amplitude_spectrum_->Fill(om_num, -pcd_calo_hit->get_amplitude()/(1E-3 *CLHEP::volt));
 	} else {
 	  cpcd_data_.unclusterized_calorimeter_hits().push_back(pcd_calo_hit);
 	}
