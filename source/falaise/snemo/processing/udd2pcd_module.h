@@ -163,6 +163,8 @@ namespace snemo {
       double _calo_sampling_period_;
       double _calo_postrigger_time_;
       bool _calo_discard_empty_waveform_;
+      bool _calo_discard_waveform_;
+
       bool        _calo_save_waveform_;
       std::string _calo_save_waveform_path_;
       std::string _calo_save_waveform_format_;

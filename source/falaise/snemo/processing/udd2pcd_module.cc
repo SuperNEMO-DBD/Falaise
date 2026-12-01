@@ -73,6 +73,8 @@ namespace snemo {
       _calo_sampling_period_ = fps.get<falaise::time_t>("calo.sampling_period", {0.390625, "ns"})();
       _calo_postrigger_time_ = fps.get<falaise::time_t>("calo.post_trigger", {250.0, "ns"})();
       _calo_discard_empty_waveform_ = fps.get<bool>("calo.discard_empty_waveform", true);
+      _calo_discard_waveform_ = fps.get<bool>("calo.discard_waveform", false);
+
       _calo_save_waveform_ = fps.get<bool>("calo.save_waveform", false);
       _calo_save_waveform_path_ = fps.get<std::string>("calo.save_waveform_path", "./");
       _calo_save_waveform_format_ = fps.get<std::string>("calo.save_waveform_format", "png");
@@ -420,7 +422,7 @@ namespace snemo {
 
       DT_LOG_DEBUG(get_logging_priority(), "Processing UDD2pCD on event #" << _current_event_id_);
 
-      auto & udd_data = event.get<snemo::datamodel::unified_digitized_data>(_udd_input_tag_);
+      auto & udd_data = event.grab<snemo::datamodel::unified_digitized_data>(_udd_input_tag_);
 
       // Check if some 'pcd_data' are available in the data model:
       // Precalibrated Data is a single object with each hit collection
@@ -445,6 +447,12 @@ namespace snemo {
 
       // Main tracker processing method
       process_tracker_impl(udd_data, pcd_data, cpcd_data);
+
+      // Discard calorimeter UDD's waveform (if requested)
+      if (_calo_discard_waveform_) {
+	for (auto & udd_calo_hit : udd_data.grab_calorimeter_hits())
+	  udd_calo_hit->reset_waveform();
+      }
 
       if (datatools::logger::is_debug(get_logging_priority())) {
         DT_LOG_DEBUG(get_logging_priority(), "'" << _pcd_output_tag_ << "' bank filled with " << pcd_data.tracker_hits().size()
