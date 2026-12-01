@@ -731,6 +731,10 @@ namespace snemo {
 	if (_pcd2cd_tracker_time_method_ == TRACKER_TIME_T0_TABLE) {
 	  bottom_cathode_drift_time -= _pcd2cd_tracker_bottom_cathode_t0_constants_[tracker_gg_num];
 	  bottom_cathode_drift_time += _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
+
+	  // avoid any negative cathode drift time
+	  if (bottom_cathode_drift_time < 0) bottom_cathode_drift_time = 0;
+	  if (top_cathode_drift_time < 0) top_cathode_drift_time = 0;
 	}
 	// store calibrated time
 	cd_tracker_hit_.grab_auxiliaries().update("bottom_drift_time", bottom_cathode_drift_time);
