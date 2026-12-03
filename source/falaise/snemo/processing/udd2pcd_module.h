@@ -215,6 +215,7 @@ namespace snemo {
       TH2F* _deltat_cluster_calo_;
       TH1F* _clusterized_calo_hits_;
       TH2F *_clusterized_calo_amplitude_spectrum_;
+      TH2F *_clusterized_calo_charge_spectrum_;
       TH1F* _clusterized_anode_hits_;
       TH1F* _clusterized_both_cathode_hits_;
       TH1F* _clusterized_bottom_cathode_hits_;
