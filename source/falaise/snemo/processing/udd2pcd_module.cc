@@ -218,6 +218,7 @@ namespace snemo {
       // clusterized hits
       _clusterized_calo_hits_ = new TH1F (Form("clusterized_calo_hits_%s",_pcd_output_tag_.c_str()), ";OM;", 712, 0, 712);
       _clusterized_calo_amplitude_spectrum_ = new TH2F (Form("clusterized_calo_amplitude_spectrum_%s",_pcd_output_tag_.c_str()), ";OM;Amplitude (mV)", 712, 0, 712, 1000, 0, 1000);
+      _clusterized_calo_charge_spectrum_ = new TH2F (Form("clusterized_calo_charge_spectrum_%s",_pcd_output_tag_.c_str()), ";OM;Charge (nV.s)", 712, 0, 712, 1000, 0, 25);
       _clusterized_anode_hits_ = new TH1F (Form("clusterized_anode_hits_%s",_pcd_output_tag_.c_str()), ";Cell;Anode hits", 2034, 0, 2034);
       _clusterized_both_cathode_hits_ = new TH1F (Form("clusterized_both_cathode_hits_%s",_pcd_output_tag_.c_str()), ";Cell;Both cathode hits", 2034, 0, 2034);
       _clusterized_bottom_cathode_hits_ = new TH1F (Form("clusterized_bottom_cathode_hits_%s",_pcd_output_tag_.c_str()), ";Cell;Bottom cathode hits", 2034, 0, 2034);
@@ -270,6 +271,7 @@ namespace snemo {
 	_deltat_cluster_calo_->Write("deltat_cluster_calo", TObject::kOverwrite);
 	_clusterized_calo_hits_->Write("clusterized_calo_hits", TObject::kOverwrite);
 	_clusterized_calo_amplitude_spectrum_->Write("clusterized_calo_amplitude_spectrum", TObject::kOverwrite);
+	_clusterized_calo_charge_spectrum_->Write("clusterized_calo_charge_spectrum", TObject::kOverwrite);
 	_clusterized_anode_hits_->Write("clusterized_anode_hits", TObject::kOverwrite);
 	_clusterized_both_cathode_hits_->Write("clusterized_both_cathode_hits", TObject::kOverwrite);
 	_clusterized_bottom_cathode_hits_->Write("clusterized_bottom_cathode_hits", TObject::kOverwrite);
@@ -2026,6 +2028,7 @@ namespace snemo {
 	  _clusterized_calo_hits_->Fill(snemo::datamodel::om_num(pcd_calo_hit->get_geom_id()));
 	  const int om_num = snemo::datamodel::om_num(pcd_calo_hit->get_geom_id());
 	  _clusterized_calo_amplitude_spectrum_->Fill(om_num, -pcd_calo_hit->get_amplitude()/(1E-3 *CLHEP::volt));
+	  _clusterized_calo_charge_spectrum_->Fill(om_num, -pcd_calo_hit->get_charge()/(1E-9*CLHEP::volt*CLHEP::second));
 	} else {
 	  cpcd_data_.unclusterized_calorimeter_hits().push_back(pcd_calo_hit);
 	}
