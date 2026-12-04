@@ -200,6 +200,8 @@ namespace snemo {
       TTree*        _udd_tree_;
       udd_tree_data _udd_tree_data_;
 
+      TH1F* _time_width_histo_;
+
       double _calo_pedestal_sum_[712][1024];
       double _calo_pedestal_stats_[712][1024];
       TH2F *_calo_pedestal_histo_;
@@ -224,6 +226,8 @@ namespace snemo {
       // processing members
 
       datatools::event_id _current_event_id_;
+      double _first_hit_time_in_event_;
+      double _last_hit_time_in_event_;
 
       // Macro to automate the registration of the module :
       DPP_MODULE_REGISTRATION_INTERFACE(udd2pcd_module)

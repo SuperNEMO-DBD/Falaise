@@ -192,6 +192,9 @@ namespace snemo {
       _udd_tree_ = new TTree (Form("udd_tree_%s",_pcd_output_tag_.c_str()), "");
       memset(&_udd_tree_data_, 0, sizeof(_udd_tree_data_));
 
+      // event histograms
+      _time_width_histo_ = new TH1F (Form("time_width_histo_%s",_pcd_output_tag_.c_str()), ";Event time width (ms);", 2000, 0, 2);
+
       // pedestal histograms
       memset(_calo_pedestal_sum_, 0, sizeof(_calo_pedestal_sum_));
       memset(_calo_pedestal_stats_, 0, sizeof(_calo_pedestal_stats_));
@@ -250,6 +253,8 @@ namespace snemo {
 	_udd_tree_->Fill();
 
 	_udd_tree_->Write("udd_tree", TObject::kOverwrite);
+
+	_time_width_histo_->Write("time_width_histo", TObject::kOverwrite);
 
 	for (int om=0; om<712; om++)
 	  for (int cell=0; cell<1024; cell++)
@@ -387,6 +392,10 @@ namespace snemo {
       const datatools::properties & eh_properties = eh_data.get_properties();
       const double first_hit_time = eh_properties.fetch_real("first_hit_time");
 
+      // "time_width" providing by event builed is wrong -> we will recompute it
+      _first_hit_time_in_event_ = std::numeric_limits<double>::max();
+      _last_hit_time_in_event_ = std::numeric_limits<double>::min();
+
       // Stop processing if (an existing) end time is reached
       if ((_udd2pcd_end_time_ != 0) && (first_hit_time > _udd2pcd_end_time_)) {
 
@@ -449,6 +458,16 @@ namespace snemo {
 
       // Main tracker processing method
       process_tracker_impl(udd_data, pcd_data, cpcd_data);
+
+      // Compute/store event time width
+      const double event_time_width = _last_hit_time_in_event_ - _first_hit_time_in_event_;
+      auto & mutable_eh_data = event.grab<snemo::datamodel::event_header>(snedm::labels::event_header());
+      datatools::properties & mutable_eh_properties = mutable_eh_data.get_properties();
+      mutable_eh_properties.update("time_width", event_time_width);
+      _time_width_histo_->Fill(event_time_width/CLHEP::millisecond);
+
+      if (event_time_width > 3*CLHEP::millisecond)
+	DT_LOG_WARNING(get_logging_priority(), _current_event_id_ << " event time width = " << event_time_width/CLHEP::millisecond);
 
       // Discard calorimeter UDD's waveform (if requested)
       if (_calo_discard_waveform_) {
@@ -1405,6 +1424,17 @@ namespace snemo {
 	else
 	  precalibrate_calo_hits_swmeas(udd_data_, pcd_data_.calorimeter_hits());
       }
+
+      // iterate over precalibrated calo hits to look for earliest/latest time
+
+      for (const auto & pcd_calo_hit : pcd_data_.calorimeter_hits()) {
+	const double pcd_calo_time = pcd_calo_hit->get_time();
+	if (pcd_calo_time < _first_hit_time_in_event_)
+	  _first_hit_time_in_event_ = pcd_calo_time;
+	if (pcd_calo_time > _last_hit_time_in_event_)
+	  _last_hit_time_in_event_ = pcd_calo_time;
+      }
+
     }
 
     // Precalibrate tracker hits from UDD informations:
@@ -2086,6 +2116,35 @@ namespace snemo {
       if (_tracker_pcd_algo_ == ALGO_TRACKER_BASIC_CLUSTER) {
         this->precalibrate_tracker_hits_earliest(udd_data_, pcd_data_.tracker_hits());
         this->basic_tracker_clusterisation(pcd_data_, cpcd_data_);
+      }
+
+      // iterate over precalibrated tracker hits to look for earliest/latest time
+
+      for (const auto & pcd_tracker_hit : pcd_data_.tracker_hits()) {
+
+	if (pcd_tracker_hit->has_anodic_time()) {
+	  const double pcd_tracker_time = pcd_tracker_hit->get_anodic_time();
+	  if (pcd_tracker_time < _first_hit_time_in_event_)
+	    _first_hit_time_in_event_ = pcd_tracker_time;
+	  if (pcd_tracker_time > _last_hit_time_in_event_)
+	    _last_hit_time_in_event_ = pcd_tracker_time;
+
+	  if (pcd_tracker_hit->has_bottom_cathode_drift_time()) {
+	    const double pcd_tracker_time2 = pcd_tracker_time + pcd_tracker_hit->get_bottom_cathode_drift_time();
+	    if (pcd_tracker_time2 < _first_hit_time_in_event_)
+	      _first_hit_time_in_event_ = pcd_tracker_time2;
+	    if (pcd_tracker_time2 > _last_hit_time_in_event_)
+	      _last_hit_time_in_event_ = pcd_tracker_time2;
+	  }
+
+	  if (pcd_tracker_hit->has_top_cathode_drift_time()) {
+	    const double pcd_tracker_time2 = pcd_tracker_time + pcd_tracker_hit->get_top_cathode_drift_time();
+	    if (pcd_tracker_time2 < _first_hit_time_in_event_)
+	      _first_hit_time_in_event_ = pcd_tracker_time2;
+	    if (pcd_tracker_time2 > _last_hit_time_in_event_)
+	      _last_hit_time_in_event_ = pcd_tracker_time2;
+	  }
+	}
       }
 
     }
