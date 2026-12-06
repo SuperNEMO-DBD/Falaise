@@ -193,7 +193,7 @@ namespace snemo {
       memset(&_udd_tree_data_, 0, sizeof(_udd_tree_data_));
 
       // event histograms
-      _time_width_histo_ = new TH1F (Form("time_width_histo_%s",_pcd_output_tag_.c_str()), ";Event time width (ms);", 2000, 0, 2);
+      _time_width_histo_ = new TH1F (Form("time_width_histo_%s",_pcd_output_tag_.c_str()), ";Event time width (ms);", 1000, 0, 10);
 
       // pedestal histograms
       memset(_calo_pedestal_sum_, 0, sizeof(_calo_pedestal_sum_));
@@ -214,6 +214,7 @@ namespace snemo {
 
       // tracker histogram
       _tracker_cell_ppt_ = new TH2F (Form("tracker_cell_ppt_%s",_pcd_output_tag_.c_str()), ";Cell;PPT (us)", 2034, 0, 2034, 200, 0, 100);
+      _tracker_ppt_monitor_ = new TH2F (Form("tracker_ppt_monitor_%s",_pcd_output_tag_.c_str()), ";Event time (second);PPT (us)", 16*10, 0, 16*3600, 100, 40, 90);
 
       // cluster histogram
       _deltat_cluster_calo_ = new TH2F (Form("deltat_cluster_calo_%s",_pcd_output_tag_.c_str()), ";OM;#DeltaT cluster-calo (us);", 712, 0, 712, 1500, -10, 10);
@@ -272,6 +273,7 @@ namespace snemo {
 	_calo_charge_spectrum_->Write("calo_charge_spectrum", TObject::kOverwrite);
 
 	_tracker_cell_ppt_->Write("tracker_cell_ppt", TObject::kOverwrite);
+	_tracker_ppt_monitor_->Write("tracker_ppt_monitor", TObject::kOverwrite);
 
 	_deltat_cluster_calo_->Write("deltat_cluster_calo", TObject::kOverwrite);
 	_clusterized_calo_hits_->Write("clusterized_calo_hits", TObject::kOverwrite);
@@ -466,8 +468,8 @@ namespace snemo {
       mutable_eh_properties.update("time_width", event_time_width);
       _time_width_histo_->Fill(event_time_width/CLHEP::millisecond);
 
-      if (event_time_width > 3*CLHEP::millisecond)
-	DT_LOG_WARNING(get_logging_priority(), _current_event_id_ << " event time width = " << event_time_width/CLHEP::millisecond);
+      if (event_time_width > 10*CLHEP::millisecond)
+	DT_LOG_WARNING(get_logging_priority(), _current_event_id_ << " event time width = " << event_time_width/CLHEP::millisecond << " ms");
 
       // Discard calorimeter UDD's waveform (if requested)
       if (_calo_discard_waveform_) {
@@ -1425,14 +1427,15 @@ namespace snemo {
 	  precalibrate_calo_hits_swmeas(udd_data_, pcd_data_.calorimeter_hits());
       }
 
-      // iterate over precalibrated calo hits to look for earliest/latest time
+      static const double CALORIMETER_TDC_TICK = 6.25 * CLHEP::nanosecond;
 
-      for (const auto & pcd_calo_hit : pcd_data_.calorimeter_hits()) {
-	const double pcd_calo_time = pcd_calo_hit->get_time();
-	if (pcd_calo_time < _first_hit_time_in_event_)
-	  _first_hit_time_in_event_ = pcd_calo_time;
-	if (pcd_calo_time > _last_hit_time_in_event_)
-	  _last_hit_time_in_event_ = pcd_calo_time;
+      // iterate over digitized calo hits to look for earliest/latest time
+      for (const auto & udd_calo_hit : udd_data_.get_calorimeter_hits()) {
+	const double udd_calo_time = udd_calo_hit->get_timestamp() * CALORIMETER_TDC_TICK;
+	if (udd_calo_time < _first_hit_time_in_event_)
+	  _first_hit_time_in_event_ = udd_calo_time;
+	if (udd_calo_time > _last_hit_time_in_event_)
+	  _last_hit_time_in_event_ = udd_calo_time;
       }
 
     }
@@ -1544,6 +1547,7 @@ namespace snemo {
 	  const double z_norm = (pcd_bottom_time-pcd_top_time)/pcd_ppt;
 	  if (std::fabs(z_norm) < 0.9) // skip bottom and top edge hit case, with bias on PPT
 	    _tracker_cell_ppt_->Fill(snemo::datamodel::gg_num(new_pcd_tracker->get_geom_id()), pcd_ppt/CLHEP::microsecond);
+	  _tracker_ppt_monitor_->Fill(first_anode_time/CLHEP::second, pcd_ppt/CLHEP::microsecond);
 	}
 
         // Additional information into pCD tracker datatools::properties
@@ -2118,31 +2122,19 @@ namespace snemo {
         this->basic_tracker_clusterisation(pcd_data_, cpcd_data_);
       }
 
-      // iterate over precalibrated tracker hits to look for earliest/latest time
+      static const double TRACKER_TDC_TICK = 12.5 * CLHEP::nanosecond;
 
-      for (const auto & pcd_tracker_hit : pcd_data_.tracker_hits()) {
-
-	if (pcd_tracker_hit->has_anodic_time()) {
-	  const double pcd_tracker_time = pcd_tracker_hit->get_anodic_time();
-	  if (pcd_tracker_time < _first_hit_time_in_event_)
-	    _first_hit_time_in_event_ = pcd_tracker_time;
-	  if (pcd_tracker_time > _last_hit_time_in_event_)
-	    _last_hit_time_in_event_ = pcd_tracker_time;
-
-	  if (pcd_tracker_hit->has_bottom_cathode_drift_time()) {
-	    const double pcd_tracker_time2 = pcd_tracker_time + pcd_tracker_hit->get_bottom_cathode_drift_time();
-	    if (pcd_tracker_time2 < _first_hit_time_in_event_)
-	      _first_hit_time_in_event_ = pcd_tracker_time2;
-	    if (pcd_tracker_time2 > _last_hit_time_in_event_)
-	      _last_hit_time_in_event_ = pcd_tracker_time2;
-	  }
-
-	  if (pcd_tracker_hit->has_top_cathode_drift_time()) {
-	    const double pcd_tracker_time2 = pcd_tracker_time + pcd_tracker_hit->get_top_cathode_drift_time();
-	    if (pcd_tracker_time2 < _first_hit_time_in_event_)
-	      _first_hit_time_in_event_ = pcd_tracker_time2;
-	    if (pcd_tracker_time2 > _last_hit_time_in_event_)
-	      _last_hit_time_in_event_ = pcd_tracker_time2;
+      // iterate over digitized tracker hits to look for earliest/latest time
+      for (const auto & udd_tracker_hit : udd_data_.get_tracker_hits()) {
+	for (auto& udd_tracker_times : udd_tracker_hit->get_times()) {
+	  if (udd_tracker_times.has_anode_time(snemo::datamodel::tracker_digitized_hit::ANODE_R0)) {
+	    const double udd_tracker_time = udd_tracker_times.get_anode_time(snemo::datamodel::tracker_digitized_hit::ANODE_R0) * TRACKER_TDC_TICK;
+	    if (udd_tracker_time > 0) {
+	      if (udd_tracker_time < _first_hit_time_in_event_)
+		_first_hit_time_in_event_ = udd_tracker_time;
+	      if (udd_tracker_time > _last_hit_time_in_event_)
+		_last_hit_time_in_event_ = udd_tracker_time;
+	    }
 	  }
 	}
       }
