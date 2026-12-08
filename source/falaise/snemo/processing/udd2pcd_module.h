@@ -118,23 +118,23 @@ namespace snemo {
       void precalibrate_calo_pedestal_with_first_samples(const snemo::datamodel::calorimeter_digitized_hit & udd_calo_hit_);
 
       /// Precalibrate calorimeter hits with fwmeas
-      void precalibrate_calo_hits_fwmeas(const snemo::datamodel::unified_digitized_data & udd_data_,
+      void precalibrate_calo_hits_fwmeas(snemo::datamodel::unified_digitized_data & udd_data_,
                                          snemo::datamodel::PreCalibratedCalorimeterHitHdlCollection & calo_hits_);
 
       /// Precalibrate calorimeter hits with swmeas
-      void precalibrate_calo_hits_swmeas(const snemo::datamodel::unified_digitized_data & udd_data_,
+      void precalibrate_calo_hits_swmeas(snemo::datamodel::unified_digitized_data & udd_data_,
                                          snemo::datamodel::PreCalibratedCalorimeterHitHdlCollection & calo_hits_);
 
       /// Precalibrate calorimeter hits with swmeas using pedestal subtraction
-      void precalibrate_calo_hits_swmeas2(const snemo::datamodel::unified_digitized_data & udd_data_,
+      void precalibrate_calo_hits_swmeas2(snemo::datamodel::unified_digitized_data & udd_data_,
                                          snemo::datamodel::PreCalibratedCalorimeterHitHdlCollection & calo_hits_);
 
       /// Main process calo function
-      void process_calo_impl(const snemo::datamodel::unified_digitized_data & udd_data_,
+      void process_calo_impl(snemo::datamodel::unified_digitized_data & udd_data_,
                              snemo::datamodel::precalibrated_data & pcd_data_);
 
       /// Precalibrated tracker hits
-      void precalibrate_tracker_hits_earliest(const snemo::datamodel::unified_digitized_data & udd_data_,
+      void precalibrate_tracker_hits_earliest(snemo::datamodel::unified_digitized_data & udd_data_,
                                               snemo::datamodel::PreCalibratedTrackerHitHdlCollection& tracker_hits_);
 
       /// Basic tracker clusterisation
@@ -142,7 +142,7 @@ namespace snemo {
 					snemo::datamodel::clusterized_precalibrated_data & cpcd_data_);
 
       /// Main process tracker function
-      void process_tracker_impl(const snemo::datamodel::unified_digitized_data & udd_data_,
+      void process_tracker_impl(snemo::datamodel::unified_digitized_data & udd_data_,
                                 snemo::datamodel::precalibrated_data & pcd_data_,
                                 snemo::datamodel::clusterized_precalibrated_data & cpcd_data_);
 
@@ -153,6 +153,9 @@ namespace snemo {
       std::string _udd_input_tag_{};  //!< The label of the unified digitized bank
       std::string _pcd_output_tag_{}; //!< The label of the precalibrated data bank
       std::string _cpcd_output_tag_{}; //!< The label of the cluserized precalibrated data bank
+
+      std::string _udd_parent_tag_;
+      std::string _pcd_children_tag_;
 
       double _udd2pcd_end_time_;
       bool _udd2pcd_end_time_reached_;

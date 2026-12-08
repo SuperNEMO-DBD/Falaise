@@ -105,7 +105,7 @@ namespace snemo {
       int parse_calibration_constants (std::string path_, std::vector<std::vector<double>> & constants_);
 
       /// Calibrate calorimeter hit
-      bool calibrate_calo_hit(const snemo::datamodel::precalibrated_calorimeter_hit & pcd_calo_hit_,
+      bool calibrate_calo_hit(snemo::datamodel::precalibrated_calorimeter_hit & pcd_calo_hit_,
 			      snemo::datamodel::calibrated_calorimeter_hit & cd_calo_hit_);
 
       /// Main process calo function
@@ -120,7 +120,7 @@ namespace snemo {
 				    snemo::datamodel::calibrated_tracker_hit & cd_tracker_hit_);
 
       /// Calibrate tracker hit
-      bool calibrate_tracker_hit(const snemo::datamodel::precalibrated_tracker_hit & pcd_tracker_hit_,
+      bool calibrate_tracker_hit(snemo::datamodel::precalibrated_tracker_hit & pcd_tracker_hit_,
 				 snemo::datamodel::calibrated_tracker_hit & cd_tracker_hit_);
 
       /// Main process tracker function
@@ -137,12 +137,15 @@ namespace snemo {
       std::string _tcd_output_tag_{};  //!< The label of the tracker clustering data bank
       // std::string _ccd_output_tag_{};  //!< The label of the clusterized calibrated data bank
 
+      std::string _pcd_parent_tag_;
+      std::string _cd_children_tag_;
+
       // global acces to event header
       snemo::datamodel::event_header * _eh_data_;
       datatools::event_id _event_id_;
 
       // global access to input data
-      const snemo::datamodel::precalibrated_data             *_pcd_data_;
+      snemo::datamodel::precalibrated_data                   *_pcd_data_;
       const snemo::datamodel::clusterized_precalibrated_data *_cpcd_data_;
 
       // global access to output data

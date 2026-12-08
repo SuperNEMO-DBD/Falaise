@@ -62,6 +62,10 @@ namespace snemo {
       _pcd_output_tag_ = fps.get<std::string>("pCD_label", snedm::labels::precalibrated_data());
       _cpcd_output_tag_ = fps.get<std::string>("CpCD_label", snedm::labels::clusterized_precalibrated_data());
 
+      // prepare parent/children tags
+      _udd_parent_tag_ = _udd_input_tag_ + ".parent";
+      _pcd_children_tag_ = _pcd_output_tag_ + ".children";
+
       // processing end time
       _udd2pcd_end_time_ = fps.get<falaise::time_t>("udd2pcd_end_time", {0, "s"})();
       _udd2pcd_end_time_reached_ = false;
@@ -689,14 +693,14 @@ namespace snemo {
 
 
     // Precalibrate calorimeter hits from UDD informations:
-    void udd2pcd_module::precalibrate_calo_hits_fwmeas(const snemo::datamodel::unified_digitized_data & udd_data_,
+    void udd2pcd_module::precalibrate_calo_hits_fwmeas(snemo::datamodel::unified_digitized_data & udd_data_,
                                                        snemo::datamodel::PreCalibratedCalorimeterHitHdlCollection & pcd_calo_hits_) {
 
       // Constants
       static const double CALORIMETER_TDC_TICK = 6.25 * CLHEP::nanosecond;
 
       // Retrieve UDD calorimeter digitized hits
-      const auto& udd_calo_hits = udd_data_.get_calorimeter_hits();
+      auto& udd_calo_hits = udd_data_.grab_calorimeter_hits();
 
       // Loop over UDD calorimeter digitized hits
       for (auto& a_udd_calo_hit : udd_calo_hits) {
@@ -777,7 +781,11 @@ namespace snemo {
         pcd_calo_hit_properties.store("pulse_width_ns", fwmes_width/CLHEP::ns);
 
 	// -> store UDD's parent hit index
-        pcd_calo_hit_properties.store("UDD.parent", a_udd_calo_hit->get_hit_id());
+        pcd_calo_hit_properties.store(_udd_parent_tag_, a_udd_calo_hit->get_hit_id());
+
+	// -> store pCD's children hit index
+        datatools::properties& udd_calo_hit_properties = a_udd_calo_hit->grab_auxiliaries();
+        udd_calo_hit_properties.store(_pcd_children_tag_, new_pcd_calo->get_hit_id());
 
 	// waveform flagging
 	if (a_udd_calo_hit->has_waveform())
@@ -802,14 +810,14 @@ namespace snemo {
     }
 
     // Precalibrate calorimeter hits from UDD informations:
-    void udd2pcd_module::precalibrate_calo_hits_swmeas(const snemo::datamodel::unified_digitized_data & udd_data_,
+    void udd2pcd_module::precalibrate_calo_hits_swmeas(snemo::datamodel::unified_digitized_data & udd_data_,
                                                        snemo::datamodel::PreCalibratedCalorimeterHitHdlCollection & pcd_calo_hits_) {
 
       // Constants
       static const double CALORIMETER_TDC_TICK = 6.25 * CLHEP::nanosecond;
 
       // Retrieve UDD calorimeter digitized hits
-      const auto& udd_calo_hits = udd_data_.get_calorimeter_hits();
+      auto& udd_calo_hits = udd_data_.grab_calorimeter_hits();
 
       // Loop over UDD calorimeter digitized hits
       for (auto& a_udd_calo_hit : udd_calo_hits) {
@@ -1009,7 +1017,11 @@ namespace snemo {
         pcd_calo_hit_properties.store("pulse_width_ns", swmes_pulse_width/CLHEP::ns);
 
 	// -> store UDD's parent hit index
-        pcd_calo_hit_properties.store("UDD.parent", a_udd_calo_hit->get_hit_id());
+        pcd_calo_hit_properties.store(_udd_parent_tag_, a_udd_calo_hit->get_hit_id());
+
+	// -> store pCD's children hit index
+        datatools::properties& udd_calo_hit_properties = a_udd_calo_hit->grab_auxiliaries();
+        udd_calo_hit_properties.store(_pcd_children_tag_, new_pcd_calo->get_hit_id());
 
 	// waveform flagging
 	calorimeter_waveform_flagging(*a_udd_calo_hit, *new_pcd_calo);
@@ -1106,14 +1118,14 @@ namespace snemo {
     }
 
     // Precalibrate calorimeter hits from UDD informations using pedestal subraction
-    void udd2pcd_module::precalibrate_calo_hits_swmeas2(const snemo::datamodel::unified_digitized_data & udd_data_,
+    void udd2pcd_module::precalibrate_calo_hits_swmeas2(snemo::datamodel::unified_digitized_data & udd_data_,
 							snemo::datamodel::PreCalibratedCalorimeterHitHdlCollection & pcd_calo_hits_) {
 
       // Constants
       static const double CALORIMETER_TDC_TICK = 6.25 * CLHEP::nanosecond;
 
       // Retrieve UDD calorimeter digitized hits
-      const auto& udd_calo_hits = udd_data_.get_calorimeter_hits();
+      auto& udd_calo_hits = udd_data_.grab_calorimeter_hits();
 
       // Loop over UDD calorimeter digitized hits
       for (auto& a_udd_calo_hit : udd_calo_hits) {
@@ -1329,7 +1341,11 @@ namespace snemo {
         pcd_calo_hit_properties.store("pulse_width_ns", swmes_pulse_width/CLHEP::ns);
 
 	// -> store UDD's parent hit index
-        pcd_calo_hit_properties.store("UDD.parent", a_udd_calo_hit->get_hit_id());
+        pcd_calo_hit_properties.store(_udd_parent_tag_, a_udd_calo_hit->get_hit_id());
+
+	// -> store pCD's children hit index
+        datatools::properties& udd_calo_hit_properties = a_udd_calo_hit->grab_auxiliaries();
+        udd_calo_hit_properties.store(_pcd_children_tag_, new_pcd_calo->get_hit_id());
 
 	// waveform flagging
 	calorimeter_waveform_flagging(*a_udd_calo_hit, *new_pcd_calo);
@@ -1412,7 +1428,7 @@ namespace snemo {
       // 		[](const auto & hit1, const auto & hit2){return (snemo::datamodel::gg_num(hit1->get_geom_id()) < snemo::datamodel::gg_num(hit2->get_geom_id()));});
     }
 
-    void udd2pcd_module::process_calo_impl(const snemo::datamodel::unified_digitized_data & udd_data_,
+    void udd2pcd_module::process_calo_impl(snemo::datamodel::unified_digitized_data & udd_data_,
                                            snemo::datamodel::precalibrated_data & pcd_data_) {
 
       if (_calo_pcd_algo_ == ALGO_CALO_FWMEASUREMENT)
@@ -1441,16 +1457,16 @@ namespace snemo {
     }
 
     // Precalibrate tracker hits from UDD informations:
-    void udd2pcd_module::precalibrate_tracker_hits_earliest(const snemo::datamodel::unified_digitized_data & udd_data_,
+    void udd2pcd_module::precalibrate_tracker_hits_earliest(snemo::datamodel::unified_digitized_data & udd_data_,
                                                             snemo::datamodel::PreCalibratedTrackerHitHdlCollection & pcd_tracker_hits_) {
       // Constants
       static const double TRACKER_TDC_TICK = 12.5 * CLHEP::nanosecond;
 
       // Retrieve UDD tracker digitized hits
-      const auto& udd_tracker_hits = udd_data_.get_tracker_hits();
+      auto& udd_tracker_hits = udd_data_.grab_tracker_hits();
 
       // Loop over UDD tracker digitized hits
-      for (const auto& a_udd_tracker_hit : udd_tracker_hits) {
+      for (auto& a_udd_tracker_hit : udd_tracker_hits) {
 
         DT_LOG_TRACE(get_logging_priority(), "Precalibrating tracker hit from " << snemo::datamodel::gg_label(a_udd_tracker_hit->get_geom_id()));
 
@@ -1565,7 +1581,11 @@ namespace snemo {
         }
 
 	// -> store UDD's parent hit index
-        pcd_tracker_hit_properties.store("UDD.parent", a_udd_tracker_hit->get_hit_id());
+        pcd_tracker_hit_properties.store(_udd_parent_tag_, a_udd_tracker_hit->get_hit_id());
+
+	// -> store pCD's children hit index
+        datatools::properties& udd_tracker_hit_properties = a_udd_tracker_hit->grab_auxiliaries();
+        udd_tracker_hit_properties.store(_pcd_children_tag_, new_pcd_tracker->get_hit_id());
 
         // Append the new pCD tracker hit
         pcd_tracker_hits_.push_back(new_pcd_tracker);
@@ -2113,7 +2133,7 @@ namespace snemo {
 
     }
 
-    void udd2pcd_module::process_tracker_impl(const snemo::datamodel::unified_digitized_data & udd_data_,
+    void udd2pcd_module::process_tracker_impl(snemo::datamodel::unified_digitized_data & udd_data_,
                                               snemo::datamodel::precalibrated_data & pcd_data_,
 					      snemo::datamodel::clusterized_precalibrated_data & cpcd_data_) {
 

@@ -58,6 +58,10 @@ namespace snemo {
       _tcd_output_tag_ = fps.get<std::string>("TCD_label", snedm::labels::tracker_clustering_data());
       // _ccd_output_tag_ = fps.get<std::string>("CCD_label", snedm::labels::clusterized_calibrated_data());
 
+      // prepare parent/children tags
+      _pcd_parent_tag_ = _pcd_input_tag_ + ".parent";
+      _cd_children_tag_ = _cd_output_tag_ + ".children";
+
       // Configure calorimeter energy calibration method
 
       std::string calo_energy_method_label = fps.get<std::string>("calo.energy.method", "");
@@ -437,7 +441,7 @@ namespace snemo {
       DT_LOG_DEBUG(get_logging_priority(), "Processing pCD2CD on event #" << _event_id_);
 
       // retrive pCD data
-      _pcd_data_ = &(event.get<snemo::datamodel::precalibrated_data>(_pcd_input_tag_));
+      _pcd_data_ = &(event.grab<snemo::datamodel::precalibrated_data>(_pcd_input_tag_));
 
       // retrive CpCD data
       _cpcd_data_ = &(event.get<snemo::datamodel::clusterized_precalibrated_data>(_cpcd_input_tag_));
@@ -556,7 +560,7 @@ namespace snemo {
       return dpp::base_module::PROCESS_SUCCESS;
     }
 
-    bool pcd2cd_module::calibrate_calo_hit(const snemo::datamodel::precalibrated_calorimeter_hit & pcd_calo_hit_,
+    bool pcd2cd_module::calibrate_calo_hit(snemo::datamodel::precalibrated_calorimeter_hit & pcd_calo_hit_,
 					   snemo::datamodel::calibrated_calorimeter_hit & cd_calo_hit_) {
 
       DT_LOG_TRACE(get_logging_priority(), "Calibrating calo hit from " << snemo::datamodel::om_label(pcd_calo_hit_.get_geom_id()));
@@ -620,7 +624,7 @@ namespace snemo {
       _calo_energy_spectrum_->Fill(calo_om_num, calo_energy/CLHEP::MeV);
 
       // Retrieve pCD and CD auxiliaries
-      const datatools::properties & pcd_calo_hit_properties = pcd_calo_hit_.get_auxiliaries();
+      datatools::properties & pcd_calo_hit_properties = pcd_calo_hit_.grab_auxiliaries();
       datatools::properties & cd_calo_hit_properties = cd_calo_hit_.grab_auxiliaries();
 
       // Propagate UDD's parent hit index
@@ -631,7 +635,10 @@ namespace snemo {
       }
 
       // Store pCD's parent hit index
-      cd_calo_hit_properties.store("pCD.parent", pcd_calo_hit_.get_hit_id());
+      cd_calo_hit_properties.store(_pcd_parent_tag_, pcd_calo_hit_.get_hit_id());
+
+      // Store CD's children hit index
+      pcd_calo_hit_properties.store(_cd_children_tag_, cd_calo_hit_.get_hit_id());
 
       if (cd_calo_hit_.get_geom_id().get_type() == 1302) {
 	cd_calo_hit_.grab_geom_id().set_any(4); // for MW!!
@@ -650,17 +657,17 @@ namespace snemo {
 
     void pcd2cd_module::process_calo_impl() {
 
-      const auto & pcd_calo_hits = _pcd_data_->calorimeter_hits();
+      auto & pcd_calo_hits = _pcd_data_->calorimeter_hits();
       auto & cd_calo_hits = _cd_data_->calorimeter_hits();
 
-      for (const auto & pcd_calo_hit : pcd_calo_hits) {
+      for (auto & pcd_calo_hit : pcd_calo_hits) {
 
 	// Create a new CD calorimeter hit
 	auto cd_calo_hit = datatools::make_handle<snemo::datamodel::calibrated_calorimeter_hit>();
 	cd_calo_hit->set_hit_id(cd_calo_hits.size());
 
 	// Calibrate it
-	if (calibrate_calo_hit(pcd_calo_hit.get(), cd_calo_hit.grab()))
+	if (calibrate_calo_hit(pcd_calo_hit.grab(), cd_calo_hit.grab()))
   
 	  // Append it to the collection:
 	  _cd_data_->calorimeter_hits().push_back(cd_calo_hit);
@@ -892,8 +899,8 @@ namespace snemo {
 
     }
 
-    bool pcd2cd_module::calibrate_tracker_hit(const snemo::datamodel::precalibrated_tracker_hit & pcd_tracker_hit_,
-					   snemo::datamodel::calibrated_tracker_hit & cd_tracker_hit_) {
+    bool pcd2cd_module::calibrate_tracker_hit(snemo::datamodel::precalibrated_tracker_hit & pcd_tracker_hit_,
+					      snemo::datamodel::calibrated_tracker_hit & cd_tracker_hit_) {
 
       DT_LOG_TRACE(get_logging_priority(), "Calibrating tracker hit from " << snemo::datamodel::gg_label(pcd_tracker_hit_.get_geom_id()));
 
@@ -903,7 +910,7 @@ namespace snemo {
       const int tracker_gg_num = snemo::datamodel::gg_num(pcd_tracker_hit_.get_geom_id());
 
       // Retrieve pCD and CD auxiliaries
-      const datatools::properties & pcd_tracker_hit_properties = pcd_tracker_hit_.get_auxiliaries();
+      datatools::properties & pcd_tracker_hit_properties = pcd_tracker_hit_.grab_auxiliaries();
       datatools::properties & cd_tracker_hit_properties = cd_tracker_hit_.grab_auxiliaries();
 
       double reference_time = 0;
@@ -949,7 +956,10 @@ namespace snemo {
       }
 
       // Store pCD's parent hit index
-      cd_tracker_hit_properties.store("pCD.parent", pcd_tracker_hit_.get_hit_id());
+      cd_tracker_hit_properties.store(_pcd_parent_tag_, pcd_tracker_hit_.get_hit_id());
+
+      // Store CD's children hit index
+      pcd_tracker_hit_properties.store(_cd_children_tag_, cd_tracker_hit_.get_hit_id());
 
       if (datatools::logger::is_trace(get_logging_priority()))
 	cd_tracker_hit_.print_tree(std::clog);
@@ -959,7 +969,7 @@ namespace snemo {
 
     void pcd2cd_module::process_tracker_impl() {
 
-      const auto & pcd_tracker_hits = _pcd_data_->tracker_hits();
+      auto & pcd_tracker_hits = _pcd_data_->tracker_hits();
       auto & cd_tracker_hits = _cd_data_->tracker_hits();
 
       // create and append a tracker clustering solution
@@ -991,7 +1001,7 @@ namespace snemo {
       tcd_unclustered_hits.reserve(nb_unclustered_hits);
 
       // process tracker hit
-      for (const auto & pcd_tracker_hit : pcd_tracker_hits) {
+      for (auto & pcd_tracker_hit : pcd_tracker_hits) {
 
 	// Create a new CD tracker hit
 	auto cd_tracker_hit = datatools::make_handle<snemo::datamodel::calibrated_tracker_hit>();
@@ -1004,7 +1014,7 @@ namespace snemo {
 	  cluster_id = pcd_tracker_hit_properties.fetch_integer("pCD.clustering.cluster_id");
 
 	// Calibrate it
-	calibrate_tracker_hit(pcd_tracker_hit.get(), cd_tracker_hit.grab());
+	calibrate_tracker_hit(pcd_tracker_hit.grab(), cd_tracker_hit.grab());
 
 	// add CD hit into TCD solution
 	if (cluster_id != -1) {
