@@ -7,6 +7,11 @@ namespace snemo {
 
   namespace datamodel {
 
+    const std::string & cluster_time_key() {
+      static const std::string key ("cluster_time");
+      return key;
+    }
+
     // Serial tag for datatools::i_serializable interface :
     DATATOOLS_SERIALIZATION_SERIAL_TAG_IMPLEMENTATION(tracker_cluster,
                                                       "snemo::datamodel::tracker_cluster")
@@ -41,6 +46,35 @@ namespace snemo {
     void tracker_cluster::set_cluster_id(int32_t id)
     {
       set_hit_id(id);
+    }
+
+    double tracker_cluster::get_cluster_time()
+    {
+      double cluster_time = 0;
+
+      if (get_auxiliaries().has_key(cluster_time_key()))
+	cluster_time = get_auxiliaries().fetch_real(cluster_time_key());
+
+      else { // compute cluster time (= first anode time)
+
+	cluster_time = std::numeric_limits<double>::max();
+
+	for (const auto & tracker_hit : hits_) {
+	  double anode_time = tracker_hit->get_anode_time();
+	  if (anode_time < cluster_time)
+	    cluster_time = anode_time;
+	}
+
+	grab_auxiliaries().store_real(cluster_time_key(), cluster_time);
+
+      }
+
+      return cluster_time;
+    }
+
+    void tracker_cluster::set_cluster_time(double cluster_time)
+    {
+      grab_auxiliaries().update(cluster_time_key(), cluster_time);
     }
 
     TrackerHitHdlCollection & tracker_cluster::hits()

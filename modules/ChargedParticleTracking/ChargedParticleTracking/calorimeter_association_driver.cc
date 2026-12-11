@@ -80,7 +80,10 @@ namespace snemo {
       geoManager_ = gm;
       auto lpname = ps.get<std::string>("locator_plugin_name", "");
       geoLocator_ = snemo::geometry::getSNemoLocator(geoManager(), lpname);
-      matchTolerance_ = ps.get<falaise::length_t>("matching_tolerance", {50, "mm"})();
+      matchSpaceTolerance_ = ps.get<falaise::length_t>("matching_tolerance", {50, "mm"})(); // for retro-compatiblity
+      matchSpaceTolerance_ = ps.get<falaise::length_t>("matching_space", {50, "mm"})();
+      matchTimeToleranceMin_ = ps.get<falaise::time_t>("matching_time_tolerance_min", {-0.1, "us"})();
+      matchTimeToleranceMax_ = ps.get<falaise::time_t>("matching_time_tolerance_max", {+4.0, "us"})();
       return;
     }
 
@@ -149,6 +152,8 @@ namespace snemo {
         }
       }
 
+      const double cluster_time = particle_.get_trajectory().get_cluster().get_cluster_time();
+
       // Loop over reconstructed vertices
       snedm::VertexHdlCollection & the_vertices = particle_.get_vertices();
       // Mutable because we'd like to assign the geom ID of a calo block:
@@ -159,7 +164,6 @@ namespace snemo {
             !a_vertex->is_on_gamma_veto()) {
           continue;
         }
-        // const geomtools::geom_id & a_vertex_gid = a_vertex->get_geom_id();
       
         // Look for matching calorimeters
         using calo_collection_type = std::map<double, snedm::CalorimeterHitHdl>;
@@ -185,7 +189,7 @@ namespace snemo {
 
             // Tolerance must be understood as 'skin' tolerance so must be
             // multiplied by a factor of 2
-            const double tolerance = matchTolerance_;
+            const double tolerance = matchSpaceTolerance_;
             geomtools::vector_2d spotPosXy(a_vertex->get_spot().get_position().x(),
                                            a_vertex->get_spot().get_position().y());
 	    // double spotPosZ = a_vertex->get_spot().get_position().z();
@@ -193,6 +197,15 @@ namespace snemo {
                                                  a_vertex->get_spot().get_position(),
                                                  tolerance,
                                                  true)) {
+	      // Perform time correlation of track (cluster) vs calo
+	      const double deltat_track_calo = cluster_time - a_calo_hit->get_time();
+
+	      if ((deltat_track_calo < matchTimeToleranceMin_) || (deltat_track_calo > matchTimeToleranceMax_)) {
+		// DT_LOG_WARNING(logPriority_, event_id_ << " " << a_current_gid << " does not match time tolerance for cluster #"
+		// 	       << cluster_id << " (deltaT = " << deltat_track_calo/CLHEP::microsecond << " us)");
+		continue;
+	      }
+
               // Compute distance to calorimeter center
               geomtools::vector_3d calo_position = geomtools::invalid_vector_3d();
 

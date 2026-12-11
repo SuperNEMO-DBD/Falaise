@@ -32,6 +32,9 @@
 
 #include <CLHEP/Units/SystemOfUnits.h>
 
+#include <utility> // for std::pair
+#include <vector>
+
 // this project
 #include <falaise/property_set.h>
 #include <falaise/snemo/datamodels/calibrated_data.h>
@@ -129,10 +132,10 @@ namespace snemo {
       datatools::logger::priority logPriority_ = datatools::logger::PRIO_WARNING;  //<! Logging flag
       const geomtools::manager * geoManager_ = nullptr;               //<! The SuperNEMO geometry manager
       const snemo::geometry::locator_plugin * geoLocator_ = nullptr;  //!< The SuperNEMO locator plugin
-      double matchTolerance_ = 50 * CLHEP::mm; //<! Matching distance between vertex and calorimeter
-      double matchToleranceXY_ = 50 * CLHEP::mm; //<! Matching distance between vertex and calorimeter
-      double matchToleranceZ_ = 50 * CLHEP::mm; //<! Matching distance between vertex and calorimeter
-      
+      double matchSpaceTolerance_ = 50 * CLHEP::mm; //<! Matching distance between vertex and calorimeter
+      double matchTimeToleranceMin_ = -1 * CLHEP::microsecond; //<! Minimum matching time between track and calorimeter
+      double matchTimeToleranceMax_ = +5 * CLHEP::microsecond; //<! Maximum matching time between track and calorimeter
+      std::vector<std::pair<int,int>> cluster_calo_pairs;
     };
 
   } // end of namespace reconstruction

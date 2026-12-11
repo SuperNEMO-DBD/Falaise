@@ -685,7 +685,7 @@ namespace snemo {
 
       } else if (_pcd2cd_tracker_radius_method_ == TRACKER_RADIUS_MANU) {
 
-	const double time_usec = cd_tracker_hit_.get_anode_time() / CLHEP::microsecond;
+	const double time_usec = cd_tracker_hit_.get_anode_drift_time() / CLHEP::microsecond;
 
 	double radius = 0;
 
@@ -929,12 +929,14 @@ namespace snemo {
       if (reference_time > 0) {
 	// store calibrated anode time and calibrate radius
 	const double anode_drift_time = anode_time - reference_time;
-	cd_tracker_hit_.set_anode_time(anode_drift_time);
+	cd_tracker_hit_.set_anode_time(anode_time - _event_time_);
+	cd_tracker_hit_.set_anode_drift_time(anode_drift_time);
 	_tracker_cell_anode_drift_time_->Fill(tracker_gg_num, anode_drift_time/CLHEP::microsecond);
 	this->calibrate_tracker_radius(pcd_tracker_hit_, cd_tracker_hit_);
       } else {
 	// if no (calorimeter) reference time are found, consider the cell
 	// as "delayed", in order to trigger free T0 track fitting ...
+	cd_tracker_hit_.set_anode_time(anode_time - _event_time_);
 	cd_tracker_hit_.set_delayed_time(anode_time - _event_time_);
       }
 

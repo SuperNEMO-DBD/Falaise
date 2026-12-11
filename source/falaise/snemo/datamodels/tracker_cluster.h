@@ -48,6 +48,12 @@ namespace snemo {
       /// Set the cluster ID
       void set_cluster_id(int32_t);
 
+      /// Get cluster time
+      double get_cluster_time();
+
+      /// Set cluster time
+      void set_cluster_time(double);
+
       /// Return a mutable reference on the container of handles on calibrated tracker hits
       TrackerHitHdlCollection & hits();
 
