@@ -32,12 +32,16 @@
 
 #include <CLHEP/Units/SystemOfUnits.h>
 
+#include <datatools/event_id.h>
+
 #include <utility> // for std::pair
 #include <vector>
 
 // this project
 #include <falaise/property_set.h>
 #include <falaise/snemo/datamodels/calibrated_data.h>
+
+class TH2F;
 
 namespace datatools {
   class properties;
@@ -112,6 +116,15 @@ namespace snemo {
       /// Move assignment operator
       calorimeter_association_driver & operator=(calorimeter_association_driver &&) = default;
 
+      /// Init histogram
+      void initialize_histograms(const std::string &);
+
+      /// Save histogram
+      void save_histograms();
+
+      /// Set event ID
+      void set_event_id(const datatools::event_id &);
+
       /// Main driver method
       void process(const snemo::datamodel::CalorimeterHitHdlCollection & calorimeter_hits_,
                    snemo::datamodel::particle_track & particle_);
@@ -135,7 +148,9 @@ namespace snemo {
       double matchSpaceTolerance_ = 50 * CLHEP::mm; //<! Matching distance between vertex and calorimeter
       double matchTimeToleranceMin_ = -1 * CLHEP::microsecond; //<! Minimum matching time between track and calorimeter
       double matchTimeToleranceMax_ = +5 * CLHEP::microsecond; //<! Maximum matching time between track and calorimeter
+      datatools::event_id event_id_;
       std::vector<std::pair<int,int>> cluster_calo_pairs;
+      TH2F *deltat_track_calo_histo_;
     };
 
   } // end of namespace reconstruction
