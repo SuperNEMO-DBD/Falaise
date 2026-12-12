@@ -472,7 +472,7 @@ namespace snemo {
       mutable_eh_properties.update("time_width", event_time_width);
       _time_width_histo_->Fill(event_time_width/CLHEP::millisecond);
 
-      if (event_time_width > 10*CLHEP::millisecond)
+      if (event_time_width > 20*CLHEP::millisecond)
 	DT_LOG_WARNING(get_logging_priority(), _current_event_id_ << " event time width = " << event_time_width/CLHEP::millisecond << " ms");
 
       // Discard calorimeter UDD's waveform (if requested)
