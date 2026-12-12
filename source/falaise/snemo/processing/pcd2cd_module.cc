@@ -77,7 +77,7 @@ namespace snemo {
 	// Initialise calo pol0 energy constants
 	_pcd2cd_calo_energy_constants_.reserve(712);
 	for (int om=0; om<712; om++)
-	  _pcd2cd_calo_energy_constants_.push_back({0});
+	  _pcd2cd_calo_energy_constants_.push_back({datatools::invalid_real_double()});
 
 	// Fill calo pol0 energy constants
 	std::string pol0_table_path = fps.get<std::string>("calo.energy.database");
@@ -93,7 +93,7 @@ namespace snemo {
 	// Initialise calo pol1 energy constants
 	_pcd2cd_calo_energy_constants_.reserve(712);
 	for (int om=0; om<712; om++)
-	  _pcd2cd_calo_energy_constants_.push_back({0,0});
+	  _pcd2cd_calo_energy_constants_.push_back({datatools::invalid_real_double(),datatools::invalid_real_double()});
 
 	// Fill calo pol1 energy constants
 	std::string pol1_table_path = fps.get<std::string>("calo.energy.database");
@@ -148,7 +148,7 @@ namespace snemo {
 	// Initialise calo t0 constants
 	_pcd2cd_calo_t0_constants_.reserve(712);
 	for (int om=0; om<712; om++)
-	  _pcd2cd_calo_t0_constants_.push_back(0);
+	  _pcd2cd_calo_t0_constants_.push_back(datatools::invalid_real_double());
 
 	// Fill calo t0 constants
 	std::string t0_table_path = fps.get<std::string>("calo.time.database");
@@ -575,7 +575,8 @@ namespace snemo {
 
       if (_pcd2cd_calo_energy_method_ == CALO_ENERGY_POL0_TABLE) {
 
-	if (_pcd2cd_calo_energy_constants_[calo_om_num][0] == 0)
+	// do not calibrate if no calibration constant was provided
+	if (!datatools::is_valid(_pcd2cd_calo_energy_constants_[calo_om_num][0]))
 	  return false;
 
 	const double & pcd_calo_constant0 = _pcd2cd_calo_energy_constants_[calo_om_num][0] * CLHEP::MeV/(1E-9*CLHEP::volt*CLHEP::second);
@@ -586,7 +587,8 @@ namespace snemo {
 
       } else if (_pcd2cd_calo_energy_method_ == CALO_ENERGY_POL1_TABLE) {
 
-	if (_pcd2cd_calo_energy_constants_[calo_om_num][0] == 0)
+	// do not calibrate if no calibration constants were provided
+	if (!datatools::is_valid(_pcd2cd_calo_energy_constants_[calo_om_num][0]))
 	  return false;
 
 	const double & pcd_calo_constant0 = _pcd2cd_calo_energy_constants_[calo_om_num][0] * CLHEP::MeV/(1E-9*CLHEP::volt*CLHEP::second);
@@ -607,7 +609,8 @@ namespace snemo {
       // Time calibration
       if (_pcd2cd_calo_time_method_ == CALO_TIME_T0_TABLE) {
 
-	if (_pcd2cd_calo_t0_constants_[calo_om_num] == 0)
+	// do not calibrate if no time constant was provided
+	if (!datatools::is_valid(_pcd2cd_calo_t0_constants_[calo_om_num]))
 	  return false;
 
 	const double & pcd_calo_time = pcd_calo_hit_.get_time();
