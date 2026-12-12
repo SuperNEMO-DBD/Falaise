@@ -12,10 +12,13 @@
 #include <datatools/units.h>
 // - Bayeux/geomtools
 #include <geomtools/manager.h>
+// - ROOT
+#include <TH2F.h>
 
 // This project (Falaise):
 #include <falaise/quantity.h>
 
+#include <falaise/snemo/datamodels/geomid_utils.h>
 #include <falaise/snemo/datamodels/particle_track.h>
 #include <falaise/snemo/geometry/calo_locator.h>
 #include <falaise/snemo/geometry/gveto_locator.h>
@@ -80,8 +83,32 @@ namespace snemo {
       geoManager_ = gm;
       auto lpname = ps.get<std::string>("locator_plugin_name", "");
       geoLocator_ = snemo::geometry::getSNemoLocator(geoManager(), lpname);
-      matchTolerance_ = ps.get<falaise::length_t>("matching_tolerance", {50, "mm"})();
+      matchSpaceTolerance_ = ps.get<falaise::length_t>("matching_tolerance", {50, "mm"})(); // for retro-compatiblity
+      matchSpaceTolerance_ = ps.get<falaise::length_t>("matching_space_tolerance", {50, "mm"})();
+      matchTimeToleranceMin_ = ps.get<falaise::time_t>("matching_time_tolerance_min", {-0.1, "us"})();
+      matchTimeToleranceMax_ = ps.get<falaise::time_t>("matching_time_tolerance_max", {+4.0, "us"})();
+
+      DT_LOG_NOTICE(logPriority_, "matching space tolerance = " << matchSpaceTolerance_/CLHEP::cm << " cm");
+      DT_LOG_NOTICE(logPriority_, "matching time tolerance min = " << matchTimeToleranceMin_/CLHEP::microsecond << " us");
+      DT_LOG_NOTICE(logPriority_, "matching time tolerance max = " << matchTimeToleranceMax_/CLHEP::microsecond << " us");
+
       return;
+    }
+
+    void calorimeter_association_driver::initialize_histograms(const std::string & label)
+    {
+      deltat_track_calo_histo_ = new TH2F(Form("deltat_track_calo_histo_%s", label.c_str()), ";OM number;#DeltaT track-calo (us)", 712, 0, 712, 1500, -5, 10);
+    }
+
+    void calorimeter_association_driver::save_histograms()
+    {
+      deltat_track_calo_histo_->Write("deltat_track_calo_histo", TObject::kOverwrite);
+    }
+
+    void calorimeter_association_driver::set_event_id(const datatools::event_id & event_id)
+    {
+      event_id_ = event_id;
+      cluster_calo_pairs.clear();
     }
 
     void calorimeter_association_driver::process(const snemo::datamodel::CalorimeterHitHdlCollection & calorimeter_hits_,
@@ -149,6 +176,9 @@ namespace snemo {
         }
       }
 
+      const int cluster_id = particle_.get_trajectory().get_cluster().get_cluster_id();
+      const double cluster_time = particle_.get_trajectory().get_cluster().get_cluster_time();
+
       // Loop over reconstructed vertices
       snedm::VertexHdlCollection & the_vertices = particle_.get_vertices();
       // Mutable because we'd like to assign the geom ID of a calo block:
@@ -159,7 +189,6 @@ namespace snemo {
             !a_vertex->is_on_gamma_veto()) {
           continue;
         }
-        // const geomtools::geom_id & a_vertex_gid = a_vertex->get_geom_id();
       
         // Look for matching calorimeters
         using calo_collection_type = std::map<double, snedm::CalorimeterHitHdl>;
@@ -170,6 +199,7 @@ namespace snemo {
                calorimeter_hits_) {
           
           const geomtools::geom_id & a_current_gid = a_calo_hit->get_geom_id();
+          const int calo_id = a_calo_hit->get_hit_id();
           
           // Getting geometry mapping for parted block
           const geomtools::mapping & the_mapping = geoManager().get_mapping();
@@ -185,7 +215,7 @@ namespace snemo {
 
             // Tolerance must be understood as 'skin' tolerance so must be
             // multiplied by a factor of 2
-            const double tolerance = matchTolerance_;
+            const double tolerance = matchSpaceTolerance_;
             geomtools::vector_2d spotPosXy(a_vertex->get_spot().get_position().x(),
                                            a_vertex->get_spot().get_position().y());
 	    // double spotPosZ = a_vertex->get_spot().get_position().z();
@@ -193,6 +223,26 @@ namespace snemo {
                                                  a_vertex->get_spot().get_position(),
                                                  tolerance,
                                                  true)) {
+	      // Perform time correlation of track (cluster) vs calo
+	      const double deltat_track_calo = cluster_time - a_calo_hit->get_time();
+
+	      std::pair<int,int> cluster_calo_pair = std::make_pair(cluster_id, calo_id);
+
+	      auto cluster_calo_pair_it = std::find(cluster_calo_pairs.begin(),
+						    cluster_calo_pairs.end(),
+						    cluster_calo_pair);
+
+	      if (cluster_calo_pair_it == cluster_calo_pairs.end()) {
+		deltat_track_calo_histo_->Fill(snemo::datamodel::om_num(a_current_gid), deltat_track_calo/CLHEP::microsecond);
+		cluster_calo_pairs.push_back(cluster_calo_pair);
+	      }
+
+	      if ((deltat_track_calo < matchTimeToleranceMin_) || (deltat_track_calo > matchTimeToleranceMax_)) {
+		// DT_LOG_WARNING(logPriority_, event_id_ << " " << a_current_gid << " does not match time tolerance for cluster #"
+		// 	       << cluster_id << " (deltaT = " << deltat_track_calo/CLHEP::microsecond << " us)");
+		continue;
+	      }
+
               // Compute distance to calorimeter center
               geomtools::vector_3d calo_position = geomtools::invalid_vector_3d();
 

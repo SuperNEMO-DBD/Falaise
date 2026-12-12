@@ -1225,6 +1225,9 @@ void browser_tracks::_update_tracker_clustering_data() {
       } else {
         label_cluster << "- delayed";
       }
+      label_cluster << " (time = ";
+      utils::root_utilities::get_prettified_time(label_cluster, a_cluster.get_cluster_time());
+      label_cluster << ")";
 
       TGListTreeItem *item_cluster =
           _tracks_list_box_->AddItem(item_solution, label_cluster.str().c_str());
@@ -1430,16 +1433,15 @@ void browser_tracks::_update_tracker_trajectory_data() {
       bool is_best = false;
       //      datatools::properties & properties = a_trajectory.grab_auxiliaries();
       if (a_trajectory.get_fit_infos().has_chi2() and
-          a_trajectory.get_fit_infos().has_ndof() and
-          a_trajectory.get_fit_infos().has_pvalue()) {
+          a_trajectory.get_fit_infos().has_ndof()) {
         const double chi2 = a_trajectory.get_fit_infos().get_chi2();
         const size_t ndof = a_trajectory.get_fit_infos().get_ndof();
-        double pvalue =  a_trajectory.get_fit_infos().get_pvalue();
-        // pvalue = TMath::Prob(chi2, ndof);
+        double pvalue = a_trajectory.get_fit_infos().has_pvalue() ?
+					a_trajectory.get_fit_infos().get_pvalue() : TMath::Prob(chi2, ndof);
         // pvalue = gsl_sf_gamma_inc_Q(ndof/2., chi2/2);
         label_trajectory << " - chi2/ndf = " << std::setprecision(2) << std::fixed << chi2 << "/"
                          << std::setprecision(0) << ndof << std::setprecision(4) << std::fixed
-                         << ", p = " << std::scientific << pvalue; // << " (ROOT=" << TMath::Prob(chi2, ndof) << ")";
+                         << ", p = " << std::scientific << pvalue;
       }
       if (a_trajectory.get_fit_infos().has_t0()) {
         const double t0 =a_trajectory.get_fit_infos().get_t0();
@@ -1658,12 +1660,17 @@ void browser_tracks::_update_particle_track_data() {
     snemo::datamodel::particle_track & a_particle = particle.grab();
 
     // Add item:
+    std::string hex_str;
     size_t item_color = 0;
     std::ostringstream label_particle;
     label_particle << "Particle #" << a_particle.get_track_id();
     if (a_particle.has_trajectory()) {
       if (a_particle.get_trajectory().has_cluster()) {
         label_particle << " (cluster #" << a_particle.get_trajectory().get_cluster().get_hit_id() << ")";
+        const datatools::properties & prop = a_particle.get_trajectory().get_cluster().get_auxiliaries();
+        if (prop.has_key(browser_tracks::COLOR_FLAG)) {
+          prop.fetch(browser_tracks::COLOR_FLAG, hex_str);
+        }
       }
     }
     if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_NEUTRAL) {
@@ -1682,7 +1689,8 @@ void browser_tracks::_update_particle_track_data() {
     // Get particle auxiliaries:
     datatools::properties & a_auxiliaries = a_particle.grab_auxiliaries();
     // item_color = utils::root_utilities::get_fade_color_from(item_color, 0.5);
-    std::string hex_str = utils::root_utilities::get_hex_color(item_color);
+    if (hex_str.empty())
+      hex_str = utils::root_utilities::get_hex_color(item_color);
     if (a_auxiliaries.has_key(browser_tracks::COLOR_FLAG)) {
       a_auxiliaries.fetch(browser_tracks::COLOR_FLAG, hex_str);
     }

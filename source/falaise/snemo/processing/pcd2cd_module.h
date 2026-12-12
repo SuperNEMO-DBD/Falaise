@@ -37,6 +37,9 @@
 #include <falaise/snemo/services/geometry.h>
 #include <falaise/snemo/services/service_handle.h>
 
+class TFile;
+class TH2F;
+
 namespace geomtools {
   class manager;
 }
@@ -79,8 +82,8 @@ namespace snemo {
       };
 
     public:
-      // Because dpp::base_module is insane
-      virtual ~pcd2cd_module() { this->reset(); }
+      /// Destructor
+      virtual ~pcd2cd_module() { this->finalize(); }
 
       /// Initialization
       virtual void initialize(const datatools::properties& ps, datatools::service_manager& /*unused*/,
@@ -88,6 +91,9 @@ namespace snemo {
 
       /// Reset
       virtual void reset();
+
+      /// Finalize
+      void finalize();
 
       /// Data record processing
       virtual process_status process(datatools::things& event);
@@ -99,7 +105,7 @@ namespace snemo {
       int parse_calibration_constants (std::string path_, std::vector<std::vector<double>> & constants_);
 
       /// Calibrate calorimeter hit
-      bool calibrate_calo_hit(const snemo::datamodel::precalibrated_calorimeter_hit & pcd_calo_hit_,
+      bool calibrate_calo_hit(snemo::datamodel::precalibrated_calorimeter_hit & pcd_calo_hit_,
 			      snemo::datamodel::calibrated_calorimeter_hit & cd_calo_hit_);
 
       /// Main process calo function
@@ -114,7 +120,7 @@ namespace snemo {
 				    snemo::datamodel::calibrated_tracker_hit & cd_tracker_hit_);
 
       /// Calibrate tracker hit
-      bool calibrate_tracker_hit(const snemo::datamodel::precalibrated_tracker_hit & pcd_tracker_hit_,
+      bool calibrate_tracker_hit(snemo::datamodel::precalibrated_tracker_hit & pcd_tracker_hit_,
 				 snemo::datamodel::calibrated_tracker_hit & cd_tracker_hit_);
 
       /// Main process tracker function
@@ -131,23 +137,15 @@ namespace snemo {
       std::string _tcd_output_tag_{};  //!< The label of the tracker clustering data bank
       // std::string _ccd_output_tag_{};  //!< The label of the clusterized calibrated data bank
 
-      // struct work_data
-      // {
-      // 	snemo::datamodel::event_header * eh_data = nullptr;
-      // 	datatools::event_id event_dd;
-      // 	const snemo::datamodel::precalibrated_data             * pcd_data_ = nullptr;
-      // 	const snemo::datamodel::clusterized_precalibrated_data * cpcd_data_ = nullptr;
-      // 	snemo::datamodel::calibrated_data                * _cd_data_ = nullptr;
-      // 	// snemo::datamodel::clusterized_calibrated_data *_ccd_data_ = nullptr;
-      // 	snemo::datamodel::tracker_clustering_data        *_tcd_data_ = nullptr;	
-      // };
-      
+      std::string _pcd_parent_tag_;
+      std::string _cd_children_tag_;
+
       // global acces to event header
       snemo::datamodel::event_header * _eh_data_;
       datatools::event_id _event_id_;
 
       // global access to input data
-      const snemo::datamodel::precalibrated_data             *_pcd_data_;
+      snemo::datamodel::precalibrated_data                   *_pcd_data_;
       const snemo::datamodel::clusterized_precalibrated_data *_cpcd_data_;
 
       // global access to output data
@@ -171,12 +169,28 @@ namespace snemo {
       std::vector<double> _pcd2cd_tracker_top_cathode_t0_constants_;
 
       tracker_radius_calibration_method _pcd2cd_tracker_radius_method_;
-      tracker_height_calibration_method _pcd2cd_tracker_height_method_;
 
+      tracker_height_calibration_method _pcd2cd_tracker_height_method_;
       double _pcd2cd_tracker_height_effective_;
       double _pcd2cd_tracker_height_offset_;
       double _pcd2cd_tracker_height_deceleration_;
+      bool   _pcd2cd_tracker_height_skip_short_ppt_;
+      double _pcd2cd_tracker_height_short_ppt_cut_;
       double _pcd2cd_tracker_height_error_;
+      bool   _pcd2cd_tracker_height_use_single_cathode_;
+      double _pcd2cd_tracker_height_single_cathode_sigma_a_;
+      double _pcd2cd_tracker_height_single_cathode_sigma_b_;
+
+      std::vector<double> _pcd2cd_tracker_ppt_constants_;
+
+      std::string _output_filename_;
+      TFile* _output_file_;
+
+      TH2F *_calo_energy_spectrum_;
+
+      TH2F* _tracker_cell_normalized_ppt_;
+      // TH2F* _tracker_height_normalized_ppt_;
+      TH2F* _tracker_cell_anode_drift_time_;
 
       // Macro to automate the registration of the module :
       DPP_MODULE_REGISTRATION_INTERFACE(pcd2cd_module)
