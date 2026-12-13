@@ -330,6 +330,9 @@ namespace snemo {
 	_output_file_ = new TFile (_output_filename_.c_str(), "RECREATE");
       } else gROOT->cd();
 
+      _raw_deltat_cluster_calo_ = new TH1F (Form("raw_deltat_cluster_calo_%s",_cd_output_tag_.c_str()), ";#DeltaT cluster-calo (us);", 480, -0.5, 2.5);
+      _calibrated_deltat_cluster_calo_ = new TH1F (Form("calibrated_deltat_cluster_calo_%s",_cd_output_tag_.c_str()), ";#DeltaT cluster-calo (us);", 480, -0.5, 2.5);
+
       _calo_energy_spectrum_ = new TH2F (Form("calo_energy_spectrum_%s",_cd_output_tag_.c_str()), ";OM;Energy (MeV)", 712, 0, 712, 1000, 0, 5);
 
       _tracker_cell_normalized_ppt_ = new TH2F (Form("tracker_cell_normalized_ppt_%s",_cd_output_tag_.c_str()), ";Cell;Normalized PPT", 2034, 0, 2034, 500, 0, 2);
@@ -345,6 +348,9 @@ namespace snemo {
 
       if (!_output_filename_.empty()) {
 	_output_file_->cd();
+
+	_raw_deltat_cluster_calo_->Write("raw_deltat_cluster_calo", TObject::kOverwrite);
+	_calibrated_deltat_cluster_calo_->Write("calibrated_deltat_cluster_calo", TObject::kOverwrite);
 
 	_calo_energy_spectrum_->Write("calo_energy_spectrum", TObject::kOverwrite);
 
@@ -440,74 +446,36 @@ namespace snemo {
       _event_id_ = _eh_data_->get_id();
       DT_LOG_DEBUG(get_logging_priority(), "Processing pCD2CD on event #" << _event_id_);
 
-      // retrive pCD data
+      // retrieve pCD data
       _pcd_data_ = &(event.grab<snemo::datamodel::precalibrated_data>(_pcd_input_tag_));
 
-      // retrive CpCD data
+      // retrieve CpCD data
       _cpcd_data_ = &(event.get<snemo::datamodel::clusterized_precalibrated_data>(_cpcd_input_tag_));
 
-      // prepare general event time from earliest pcd hit
-      // (in priority within clusterized hits)
+      // prepare general event time from earliest pcd hit (in priority within clusterized hits)
       _event_time_ = 0;
 
-      _cluster_reference_time_.clear();
-      _cluster_reference_time_.reserve(_cpcd_data_->clusters().size());
-
       for (const auto & pcd_cluster : _cpcd_data_->clusters()) {
-
 	for (const auto & pcd_calo_hit : pcd_cluster->calorimeter_hits()) {
 	  const double & pcd_calo_time = pcd_calo_hit->get_time();
 	  if ((_event_time_ == 0) || (pcd_calo_time < _event_time_))
 	    _event_time_ = pcd_calo_time;
 	}
-
 	for (const auto & pcd_tracker_hit : pcd_cluster->tracker_hits()) {
-
 	  if (pcd_tracker_hit->has_anodic_time()) {
 	    const double & pcd_tracker_time = pcd_tracker_hit->get_anodic_time();
 	    if ((_event_time_ == 0) || (pcd_tracker_time < _event_time_))
 	      _event_time_ = pcd_tracker_time;
 	  }
 	}
-
-	// push by default an invalid value
-	_cluster_reference_time_.push_back(datatools::invalid_real_double());
-
-	const datatools::properties & pcd_cluster_properties = pcd_cluster->get_properties();
-
-	if (pcd_cluster_properties.has_key("reference_pcd_calo_index")) {
-
-	  // retrieve reference pcd calo hit
-	  int reference_pcd_calo_index = pcd_cluster_properties.fetch_integer("reference_pcd_calo_index");
-	  const auto & pcd_calo_hit = _pcd_data_->calorimeter_hits().at(reference_pcd_calo_index);
-
-	  if (_pcd2cd_calo_time_method_ == CALO_TIME_T0_TABLE) {
-
-	    const int calo_om_num = snemo::datamodel::om_num(pcd_calo_hit->get_geom_id());
-	    const double & calo_t0 = _pcd2cd_calo_t0_constants_[calo_om_num];
-
-	    // T0 correction of reference pcd calo hit time
-	    if (datatools::is_valid(calo_t0))
-	      _cluster_reference_time_.back() = pcd_calo_hit->get_time() - calo_t0;
-	    else {
-	      // if no T0 correction is available, the reference time will be/stay as invalid
-	      // (for better reference time, the clusterisation 
-	      DT_LOG_WARNING(get_logging_priority(), _event_id_ << " no time calibration for reference calo hit " << pcd_calo_hit->get_geom_id());
-	    }
-
-	  }
-	}
-
       } // for (pcd_cluster)
 
       if (_event_time_ == 0) {
-
 	for (const auto & pcd_calo_hit : _cpcd_data_->unclusterized_calorimeter_hits()) {
 	  const double & pcd_calo_time = pcd_calo_hit->get_time();
 	  if ((_event_time_ == 0) || (pcd_calo_time < _event_time_))
 	    _event_time_ = pcd_calo_time;
 	}
-
 	if (_event_time_ == 0) {
 	  for (const auto & pcd_tracker_hit : _cpcd_data_->unclusterized_tracker_hits()) {
 	    if (pcd_tracker_hit->has_anodic_time()) {
@@ -518,6 +486,110 @@ namespace snemo {
 	  }
 	}
       }
+
+      // prepare cluster reference time
+      _cluster_reference_time_.clear();
+      _cluster_reference_time_.reserve(_cpcd_data_->clusters().size());
+
+      for (const auto & pcd_cluster : _cpcd_data_->clusters()) {
+
+	// push by default an invalid value
+	_cluster_reference_time_.push_back(datatools::invalid_real_double());
+
+	// previous method: using reference_pcd_calo_index from udd2pcd clustering
+	// const datatools::properties & pcd_cluster_properties = pcd_cluster->get_properties();
+	// if (pcd_cluster_properties.has_key("reference_pcd_calo_index")) {
+	//   // retrieve reference pcd calo hit
+	//   int reference_pcd_calo_index = pcd_cluster_properties.fetch_integer("reference_pcd_calo_index");
+	//   const auto & pcd_calo_hit = _pcd_data_->calorimeter_hits().at(reference_pcd_calo_index);
+	//   if (_pcd2cd_calo_time_method_ == CALO_TIME_T0_TABLE) {
+	//     const int calo_om_num = snemo::datamodel::om_num(pcd_calo_hit->get_geom_id());
+	//     const double & calo_t0 = _pcd2cd_calo_t0_constants_[calo_om_num];
+	//     // T0 correction of reference pcd calo hit time
+	//     if (datatools::is_valid(calo_t0))
+	//       _cluster_reference_time_.back() = pcd_calo_hit->get_time() - calo_t0;
+	//     else {
+	//       // if no T0 correction is available, the reference time will be/stay as invalid
+	//       DT_LOG_WARNING(get_logging_priority(), _event_id_ << " no time calibration for reference calo hit " << pcd_calo_hit->get_geom_id());
+	//     }
+	//   }
+	// }
+
+	// new method: retrieve better reference calo hit after time calibration
+
+	double raw_deltat_anode_calo_min = std::numeric_limits<double>::max();
+	double calibrated_reference_pcd_calo_time = datatools::invalid_real_double();
+	double calibrated_deltat_anode_calo_min = std::numeric_limits<double>::max();
+
+	// retrieve first tracker hit
+	const datatools::properties & pcd_cluster_properties = pcd_cluster->get_properties();
+	int first_pcd_tracker_index = pcd_cluster_properties.fetch_integer("first_pcd_tracker_index");
+	const auto & first_pcd_tracker_hit = _pcd_data_->tracker_hits().at(first_pcd_tracker_index);
+
+	const int tracker_gg_num = snemo::datamodel::gg_num(first_pcd_tracker_hit->get_geom_id());
+
+	double first_anode_raw_time = first_pcd_tracker_hit->get_anodic_time();
+	double first_anode_time = first_anode_raw_time;
+
+	if (!datatools::is_valid(first_anode_raw_time)) {
+	  DT_LOG_WARNING(get_logging_priority(), _event_id_ << " invalid anode time for cell "
+			 << first_pcd_tracker_hit->get_geom_id());
+	  continue;
+	}
+
+	// apply tracker time calibration
+	if ((_pcd2cd_tracker_time_method_ == TRACKER_TIME_T0_TABLE) &&
+	    datatools::is_valid(_pcd2cd_tracker_anode_t0_constants_[tracker_gg_num])) {
+	  first_anode_time -= _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
+	} else continue;
+
+	for (const auto & pcd_calo_hit : pcd_cluster->calorimeter_hits()) {
+
+	  const int calo_om_num = snemo::datamodel::om_num(pcd_calo_hit->get_geom_id());
+
+	  double calo_raw_time = pcd_calo_hit->get_time();
+	  double calo_time = calo_raw_time;
+
+	  if (!datatools::is_valid(calo_raw_time)) {
+	    DT_LOG_WARNING(get_logging_priority(), _event_id_ << " invalid calo time for OM "
+			   << pcd_calo_hit->get_geom_id());
+	    continue;
+	  }
+
+	  // apply calorimeter time calibration
+	  if ((_pcd2cd_calo_time_method_ == CALO_TIME_T0_TABLE) &&
+	      datatools::is_valid(_pcd2cd_calo_t0_constants_[calo_om_num])) {
+	    calo_time -= _pcd2cd_calo_t0_constants_[calo_om_num];
+	  } else continue;
+
+	  // check for best reference calorimeter raw time
+	  const double raw_deltat_anode_calo = first_anode_raw_time - calo_raw_time;
+	  if (std::fabs(raw_deltat_anode_calo) < std::fabs(raw_deltat_anode_calo_min)) {
+	    raw_deltat_anode_calo_min = raw_deltat_anode_calo;
+	  }
+
+	  // check for best reference calorimeter calibrated time
+	  const double calibrated_deltat_anode_calo = first_anode_time - calo_time;
+	  if (std::fabs(calibrated_deltat_anode_calo) < std::fabs(calibrated_deltat_anode_calo_min)) {
+	    calibrated_deltat_anode_calo_min = calibrated_deltat_anode_calo;
+	    calibrated_reference_pcd_calo_time = calo_time;
+	  }
+
+	} // for (pcd_calo_hit)
+
+	if (pcd_cluster->tracker_hits().size() > 2) {
+	  _raw_deltat_cluster_calo_->Fill(raw_deltat_anode_calo_min/CLHEP::microsecond);
+	  _calibrated_deltat_cluster_calo_->Fill(calibrated_deltat_anode_calo_min/CLHEP::microsecond);
+	}
+
+	if (datatools::is_valid(calibrated_reference_pcd_calo_time)) {
+	  if ((calibrated_deltat_anode_calo_min < 2*CLHEP::microsecond) &&
+	      (calibrated_deltat_anode_calo_min > -0.2*CLHEP::microsecond)) {
+	    _cluster_reference_time_.back() = calibrated_reference_pcd_calo_time;
+	  }
+	}
+
+      } // for (pcd_cluster)
 
       // update event time here according to new reference time [once run_sync_time available in metadata]
       // const double absolute_event_time = _run_sync_time_ + _event_time_;

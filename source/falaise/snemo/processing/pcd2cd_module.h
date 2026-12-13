@@ -38,6 +38,7 @@
 #include <falaise/snemo/services/service_handle.h>
 
 class TFile;
+class TH1F;
 class TH2F;
 
 namespace geomtools {
@@ -185,6 +186,9 @@ namespace snemo {
 
       std::string _output_filename_;
       TFile* _output_file_;
+
+      TH1F *_raw_deltat_cluster_calo_;
+      TH1F *_calibrated_deltat_cluster_calo_;
 
       TH2F *_calo_energy_spectrum_;
 

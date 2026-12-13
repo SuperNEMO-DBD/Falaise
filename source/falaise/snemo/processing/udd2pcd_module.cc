@@ -469,6 +469,7 @@ namespace snemo {
       const double event_time_width = _last_hit_time_in_event_ - _first_hit_time_in_event_;
       auto & mutable_eh_data = event.grab<snemo::datamodel::event_header>(snedm::labels::event_header());
       datatools::properties & mutable_eh_properties = mutable_eh_data.get_properties();
+      mutable_eh_properties.update("first_hit_time", _first_hit_time_in_event_);
       mutable_eh_properties.update("time_width", event_time_width);
       _time_width_histo_->Fill(event_time_width/CLHEP::millisecond);
 
@@ -1443,15 +1444,14 @@ namespace snemo {
 	  precalibrate_calo_hits_swmeas(udd_data_, pcd_data_.calorimeter_hits());
       }
 
-      static const double CALORIMETER_TDC_TICK = 6.25 * CLHEP::nanosecond;
+      // iterate over precalibrated calo hits to look for earliest/latest time
 
-      // iterate over digitized calo hits to look for earliest/latest time
-      for (const auto & udd_calo_hit : udd_data_.get_calorimeter_hits()) {
-	const double udd_calo_time = udd_calo_hit->get_timestamp() * CALORIMETER_TDC_TICK;
-	if (udd_calo_time < _first_hit_time_in_event_)
-	  _first_hit_time_in_event_ = udd_calo_time;
-	if (udd_calo_time > _last_hit_time_in_event_)
-	  _last_hit_time_in_event_ = udd_calo_time;
+      for (const auto & pcd_calo_hit : pcd_data_.calorimeter_hits()) {
+	const double & pcd_calo_time = pcd_calo_hit->get_time();
+	if (pcd_calo_time < _first_hit_time_in_event_)
+	  _first_hit_time_in_event_ = pcd_calo_time;
+	if (pcd_calo_time > _last_hit_time_in_event_)
+	  _last_hit_time_in_event_ = pcd_calo_time;
       }
 
     }
@@ -2142,21 +2142,36 @@ namespace snemo {
         this->basic_tracker_clusterisation(pcd_data_, cpcd_data_);
       }
 
-      static const double TRACKER_TDC_TICK = 12.5 * CLHEP::nanosecond;
+      // iterate over precalibrated tracker hits to look for earliest/latest time
 
-      // iterate over digitized tracker hits to look for earliest/latest time
-      for (const auto & udd_tracker_hit : udd_data_.get_tracker_hits()) {
-	for (auto& udd_tracker_times : udd_tracker_hit->get_times()) {
-	  if (udd_tracker_times.has_anode_time(snemo::datamodel::tracker_digitized_hit::ANODE_R0)) {
-	    const double udd_tracker_time = udd_tracker_times.get_anode_time(snemo::datamodel::tracker_digitized_hit::ANODE_R0) * TRACKER_TDC_TICK;
-	    if (udd_tracker_time > 0) {
-	      if (udd_tracker_time < _first_hit_time_in_event_)
-		_first_hit_time_in_event_ = udd_tracker_time;
-	      if (udd_tracker_time > _last_hit_time_in_event_)
-		_last_hit_time_in_event_ = udd_tracker_time;
-	    }
-	  }
+      for (const auto & pcd_tracker_hit : pcd_data_.tracker_hits()) {
+
+	if (pcd_tracker_hit->has_anodic_time()) continue;
+
+	const double & pcd_tracker_time = pcd_tracker_hit->get_anodic_time();
+	if (pcd_tracker_time < _first_hit_time_in_event_)
+	  _first_hit_time_in_event_ = pcd_tracker_time;
+	if (pcd_tracker_time > _last_hit_time_in_event_)
+	  _last_hit_time_in_event_ = pcd_tracker_time;
+
+	if (pcd_tracker_hit->has_bottom_cathode_drift_time()) {
+	  double pcd_tracker_cathode_time = pcd_tracker_time;
+	  pcd_tracker_cathode_time += pcd_tracker_hit->get_bottom_cathode_drift_time();
+	  if (pcd_tracker_cathode_time < _first_hit_time_in_event_)
+	    _first_hit_time_in_event_ = pcd_tracker_cathode_time;
+	  if (pcd_tracker_cathode_time > _last_hit_time_in_event_)
+	    _last_hit_time_in_event_ = pcd_tracker_cathode_time;
 	}
+
+	if (pcd_tracker_hit->has_top_cathode_drift_time()) {
+	  double pcd_tracker_cathode_time = pcd_tracker_time;
+	  pcd_tracker_cathode_time += pcd_tracker_hit->get_top_cathode_drift_time();
+	  if (pcd_tracker_cathode_time < _first_hit_time_in_event_)
+	    _first_hit_time_in_event_ = pcd_tracker_cathode_time;
+	  if (pcd_tracker_cathode_time > _last_hit_time_in_event_)
+	    _last_hit_time_in_event_ = pcd_tracker_cathode_time;
+	}
+
       }
 
     }
