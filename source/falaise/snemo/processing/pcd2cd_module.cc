@@ -176,10 +176,10 @@ namespace snemo {
       _pcd2cd_tracker_ppt_constants_.reserve(2034);
 
       for (int gg=0; gg<2034; gg++) {
-	_pcd2cd_tracker_anode_t0_constants_.push_back(0);
-	_pcd2cd_tracker_bottom_cathode_t0_constants_.push_back(0);
-	_pcd2cd_tracker_top_cathode_t0_constants_.push_back(0);
-	_pcd2cd_tracker_ppt_constants_.push_back(0);
+	_pcd2cd_tracker_anode_t0_constants_.push_back(datatools::invalid_real_double());
+	_pcd2cd_tracker_bottom_cathode_t0_constants_.push_back(datatools::invalid_real_double());
+	_pcd2cd_tracker_top_cathode_t0_constants_.push_back(datatools::invalid_real_double());
+	_pcd2cd_tracker_ppt_constants_.push_back(datatools::invalid_real_double());
       }
 
       // Configure tracker time calibration method
@@ -470,23 +470,32 @@ namespace snemo {
 	  }
 	}
 
+	// push by default an invalid value
+	_cluster_reference_time_.push_back(datatools::invalid_real_double());
+
 	const datatools::properties & pcd_cluster_properties = pcd_cluster->get_properties();
 
 	if (pcd_cluster_properties.has_key("reference_pcd_calo_index")) {
+
+	  // retrieve reference pcd calo hit
 	  int reference_pcd_calo_index = pcd_cluster_properties.fetch_integer("reference_pcd_calo_index");
 	  const auto & pcd_calo_hit = _pcd_data_->calorimeter_hits().at(reference_pcd_calo_index);
-	  _cluster_reference_time_.push_back(pcd_calo_hit->get_time());
 
-	// else if (pcd_cluster_properties.has_key("first_pcd_tracker_index")) {
-	//   int first_pcd_tracker_index = pcd_cluster_properties.fetch_integer("first_pcd_tracker_index");
-	//   const auto & pcd_tracker_hit = _pcd_data_->tracker_hits().at(first_pcd_tracker_index);
-	//   _cluster_reference_time_.push_back(pcd_tracker_hit->get_anodic_time());
-	//   DT_LOG_DEBUG(get_logging_priority(), "using pdc tracker hit #" << first_pcd_tracker_index << " as reference time for cluster #" << pcd_cluster->get_cluster_id());
-	// }
+	  if (_pcd2cd_calo_time_method_ == CALO_TIME_T0_TABLE) {
 
-	} else {
-	  // DT_LOG_DEBUG(get_logging_priority(), _event_id_ << " no reference time for cluster #" << pcd_cluster->get_cluster_id());
-	  _cluster_reference_time_.push_back(0);
+	    const int calo_om_num = snemo::datamodel::om_num(pcd_calo_hit->get_geom_id());
+	    const double & calo_t0 = _pcd2cd_calo_t0_constants_[calo_om_num];
+
+	    // T0 correction of reference pcd calo hit time
+	    if (datatools::is_valid(calo_t0))
+	      _cluster_reference_time_.back() = pcd_calo_hit->get_time() - calo_t0;
+	    else {
+	      // if no T0 correction is available, the reference time will be/stay as invalid
+	      // (for better reference time, the clusterisation 
+	      DT_LOG_WARNING(get_logging_priority(), _event_id_ << " no time calibration for reference calo hit " << pcd_calo_hit->get_geom_id());
+	    }
+
+	  }
 	}
 
       } // for (pcd_cluster)
@@ -739,14 +748,17 @@ namespace snemo {
       if (has_bottom_cathode) {
 	// apply time calibration
 	if (_pcd2cd_tracker_time_method_ == TRACKER_TIME_T0_TABLE) {
-	  bottom_cathode_drift_time -= _pcd2cd_tracker_bottom_cathode_t0_constants_[tracker_gg_num];
-	  bottom_cathode_drift_time += _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
-	  // avoid any negative cathode drift time
-	  if (bottom_cathode_drift_time < 0)
-	    bottom_cathode_drift_time = 0;
+	  if (datatools::is_valid(_pcd2cd_tracker_anode_t0_constants_[tracker_gg_num]) &&
+	      datatools::is_valid(_pcd2cd_tracker_bottom_cathode_t0_constants_[tracker_gg_num])) {
+	    bottom_cathode_drift_time -= _pcd2cd_tracker_bottom_cathode_t0_constants_[tracker_gg_num];
+	    bottom_cathode_drift_time += _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
+	    // avoid any negative cathode drift time
+	    if (bottom_cathode_drift_time < 0)
+	      bottom_cathode_drift_time = 0;
+	  }
+	  // store calibrated time
+	  cd_tracker_hit_.grab_auxiliaries().update("bottom_drift_time", bottom_cathode_drift_time);
 	}
-	// store calibrated time
-	cd_tracker_hit_.grab_auxiliaries().update("bottom_drift_time", bottom_cathode_drift_time);
       } else {
 	cd_tracker_hit_.set_bottom_cathode_missing(true);
       }
@@ -754,14 +766,17 @@ namespace snemo {
       if (has_top_cathode) {
 	// apply time calibration
 	if (_pcd2cd_tracker_time_method_ == TRACKER_TIME_T0_TABLE) {
-	  top_cathode_drift_time -= _pcd2cd_tracker_top_cathode_t0_constants_[tracker_gg_num];
-	  top_cathode_drift_time += _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
-	  // avoid any negative cathode drift time
-	  if (top_cathode_drift_time < 0)
-	    top_cathode_drift_time = 0;
+	  if (datatools::is_valid(_pcd2cd_tracker_anode_t0_constants_[tracker_gg_num]) &&
+	      datatools::is_valid(_pcd2cd_tracker_top_cathode_t0_constants_[tracker_gg_num])) {
+	    top_cathode_drift_time -= _pcd2cd_tracker_top_cathode_t0_constants_[tracker_gg_num];
+	    top_cathode_drift_time += _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
+	    // avoid any negative cathode drift time
+	    if (top_cathode_drift_time < 0)
+	      top_cathode_drift_time = 0;
+	  }
+	  // store calibrated time
+	  cd_tracker_hit_.grab_auxiliaries().update("top_drift_time", top_cathode_drift_time);
 	}
-	// store calibrated time
-	cd_tracker_hit_.grab_auxiliaries().update("top_drift_time", top_cathode_drift_time);
       } else {
 	cd_tracker_hit_.set_top_cathode_missing(true);
       }
@@ -785,7 +800,7 @@ namespace snemo {
 
 	  bool do_z_calibration = true;
 
-	  if (mean_plasma_propagation_time != 0) {
+	  if (datatools::is_valid(mean_plasma_propagation_time)) {
 
 	    _tracker_cell_normalized_ppt_->Fill(tracker_gg_num, ppt_ratio);
 
@@ -916,7 +931,7 @@ namespace snemo {
       datatools::properties & pcd_tracker_hit_properties = pcd_tracker_hit_.grab_auxiliaries();
       datatools::properties & cd_tracker_hit_properties = cd_tracker_hit_.grab_auxiliaries();
 
-      double reference_time = 0;
+      double reference_time = datatools::invalid_real_double();
 
       if (pcd_tracker_hit_properties.has_key("pCD.clustering.cluster_id")) {
 	int cluster_id = pcd_tracker_hit_properties.fetch_integer("pCD.clustering.cluster_id");
@@ -926,18 +941,31 @@ namespace snemo {
       double anode_time = pcd_tracker_hit_.get_anodic_time();
 
       // apply time calibration
-      if (_pcd2cd_tracker_time_method_ == TRACKER_TIME_T0_TABLE)
-	anode_time -= _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
+      if (_pcd2cd_tracker_time_method_ == TRACKER_TIME_T0_TABLE) {
+	if (datatools::is_valid(_pcd2cd_tracker_anode_t0_constants_[tracker_gg_num]))
+	  anode_time -= _pcd2cd_tracker_anode_t0_constants_[tracker_gg_num];
+	else {
+	  DT_LOG_WARNING(get_logging_priority(), _event_id_ << " no T0 available for GG number "
+			 << tracker_gg_num << " (" << pcd_tracker_hit_.get_geom_id() << ")");
+	}
+      }
 
-      if (reference_time > 0) {
-	// store calibrated anode time and calibrate radius
-	const double anode_drift_time = anode_time - reference_time;
+      if (datatools::is_valid(reference_time)) {
+
+	// store calibrated anode time
 	cd_tracker_hit_.set_anode_time(anode_time - _event_time_);
+
+	// store calibrated anode drift time
+	const double anode_drift_time = anode_time - reference_time;
 	cd_tracker_hit_.set_anode_drift_time(anode_drift_time);
 	_tracker_cell_anode_drift_time_->Fill(tracker_gg_num, anode_drift_time/CLHEP::microsecond);
+
+	// calibrate radius
 	this->calibrate_tracker_radius(pcd_tracker_hit_, cd_tracker_hit_);
+
       } else {
-	// if no (calorimeter) reference time are found, consider the cell
+
+	// if no (calorimeter) reference time exists, consider the cell
 	// as "delayed", in order to trigger free T0 track fitting ...
 	cd_tracker_hit_.set_anode_time(anode_time - _event_time_);
 	cd_tracker_hit_.set_delayed_time(anode_time - _event_time_);
@@ -1019,7 +1047,8 @@ namespace snemo {
 	  cluster_id = pcd_tracker_hit_properties.fetch_integer("pCD.clustering.cluster_id");
 
 	// Calibrate it
-	calibrate_tracker_hit(pcd_tracker_hit.grab(), cd_tracker_hit.grab());
+	if (!calibrate_tracker_hit(pcd_tracker_hit.grab(), cd_tracker_hit.grab()))
+	  continue;
 
 	// add CD hit into TCD solution
 	if (cluster_id != -1) {
