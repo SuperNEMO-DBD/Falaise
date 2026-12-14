@@ -49,6 +49,9 @@ namespace snemo {
       void set_cluster_id(int32_t);
 
       /// Get cluster time
+      double get_cluster_time() const;
+
+      /// Get cluster time
       double get_cluster_time();
 
       /// Set cluster time

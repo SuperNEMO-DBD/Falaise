@@ -48,6 +48,16 @@ namespace snemo {
       set_hit_id(id);
     }
 
+    double tracker_cluster::get_cluster_time() const
+    {
+      double cluster_time = datatools::invalid_real_double();
+
+      if (get_auxiliaries().has_key(cluster_time_key()))
+	cluster_time = get_auxiliaries().fetch_real(cluster_time_key());
+
+      return cluster_time;
+    }
+
     double tracker_cluster::get_cluster_time()
     {
       double cluster_time = 0;
