@@ -1820,10 +1820,13 @@ void browser_tracks::_update_particle_track_data() {
         if (a_hit.get_auxiliaries().has_key("category")) {
           label_hit << a_hit.get_auxiliaries().fetch_string("category") << " ";
         }
-        label_hit << "hit #" << a_hit.get_hit_id() << " - E = ";
+        label_hit << "hit #" << a_hit.get_hit_id() << ": "
+                  << "[" << snemo::datamodel::om_label(a_hit.get_geom_id()) << "]"
+                  << " (" << snemo::datamodel::om_num(a_hit.get_geom_id())  << ")"
+                  << "  Energy = ";
         utils::root_utilities::get_prettified_energy(label_hit, a_hit.get_energy(),
                                                      a_hit.get_sigma_energy());
-        label_hit << " - t = ";
+        label_hit << " - Time = ";
         utils::root_utilities::get_prettified_time(label_hit, a_hit.get_time(),
                                                    a_hit.get_sigma_time());
 
