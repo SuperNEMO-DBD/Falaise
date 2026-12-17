@@ -58,6 +58,7 @@
 // - Bayeux/geomtools:
 #include <geomtools/base_hit.h>
 // - Falaise:
+#include <falaise/snemo/datamodels/geomid_utils.h>
 #include <falaise/snemo/datamodels/helix_trajectory_pattern.h>
 #include <falaise/snemo/datamodels/line_trajectory_pattern.h>
 #include <falaise/snemo/datamodels/polyline_trajectory_pattern.h>
@@ -562,10 +563,14 @@ void browser_tracks::_update_simulated_data() {
           std::ostringstream label_hit;
           label_hit.precision(3);
           label_hit.setf(std::ios::fixed, std::ios::floatfield);
-          label_hit << a_calo_name << " hit #" << a_step.get_hit_id() << " - "
-                    << "Energy deposit = ";
-          utils::root_utilities::get_prettified_energy(label_hit, a_step.get_energy_deposit());
-          label_hit << " - geom_id = " << a_step.get_geom_id();
+          label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_step.get_hit_id() << ": "
+						        // << a_step.get_geom_id() << " -";
+										<< "[" << snemo::datamodel::om_label(a_step.get_geom_id()) << "]"
+										<< " (" << snemo::datamodel::om_num(a_step.get_geom_id())  << ")"
+                    << " - Energy deposit = ";
+					utils::root_utilities::get_prettified_energy(label_hit, a_step.get_energy_deposit());
+					label_hit << " - Time = ";
+					utils::root_utilities::get_prettified_time(label_hit, a_step.get_time_start());
 
           TGListTreeItem *item_hit =
               _tracks_list_box_->AddItem(item_mc_calorimeter, label_hit.str().c_str());
@@ -616,9 +621,15 @@ void browser_tracks::_update_simulated_data() {
           }
           // Add subsubitem:
           std::ostringstream label_hit;
-          label_hit << "Geiger hit #" << std::setw(2) << std::setfill('0') << a_step.get_hit_id()
-                    << " - "
-                    << "geom_id = " << a_step.get_geom_id();
+          label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_step.get_hit_id() << ": "
+						        // << a_step.get_geom_id();
+										<< "[" << snemo::datamodel::gg_label(a_step.get_geom_id()) << "]"
+										<< " (" << snemo::datamodel::gg_num(a_step.get_geom_id())  << ")"
+										<< " - Radius = ";
+					const geomtools::vector_2d radius_vector(a_step.get_position_start().x() - a_step.get_position_stop().x(),
+																									 a_step.get_position_start().y() - a_step.get_position_stop().y());
+					label_hit << std::setprecision(1) << std::fixed << radius_vector.mag()/CLHEP::mm << " mm"
+										<< " - Height = " << a_step.get_position_start().z()/CLHEP::cm << " cm";
 
           TGListTreeItem *item_hit =
               _tracks_list_box_->AddItem(item_mc_tracker, label_hit.str().c_str());
@@ -706,14 +717,16 @@ void browser_tracks::_update_digitized_data() {
 
       // Add subsubitem:
       std::ostringstream label_hit;
-			label_hit << "hit #" << a_hit.get_hit_id() << " : "
-								<< " GID = " << it_hit->get_geom_id();
+			label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_hit.get_hit_id() << ": "
+								// << " GID=" << it_hit->get_geom_id();
+								<< "[" << snemo::datamodel::om_label(a_hit.get_geom_id()) << "]"
+								<< " (" << snemo::datamodel::om_num(a_hit.get_geom_id())  << ")";
 			if (is_ht)
 				label_hit << "  HT flag";
 			else if (is_lt)
 				label_hit << "  LT flag";
-			else
-				label_hit << "  no threshold flag";
+			// else
+			// 	label_hit << "  no threshold flag";
 
       TGListTreeItem *item_hit =
           _tracks_list_box_->AddItem(item_calorimeter, label_hit.str().c_str());
@@ -761,9 +774,11 @@ void browser_tracks::_update_digitized_data() {
 
       // Add subsubitem:
       std::ostringstream label_hit;
-			label_hit << "hit #" << a_hit.get_hit_id() << " : "
-								<< " GID = " << a_hit.get_geom_id()
-								<< "  gg_times[" << a_hit.get_times().size() << "]";
+			label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_hit.get_hit_id() << ": "
+								// << " GID=" << a_hit.get_geom_id()
+								<< "[" << snemo::datamodel::gg_label(a_hit.get_geom_id()) << "]"
+								<< " (" << snemo::datamodel::gg_num(a_hit.get_geom_id())  << ")"
+								<< " - gg_times[" << a_hit.get_times().size() << "]";
 
       TGListTreeItem *item_hit = _tracks_list_box_->AddItem(item_tracker, label_hit.str().c_str(),
                                                             _get_colored_icon_("geiger", "", true),
@@ -847,20 +862,22 @@ void browser_tracks::_update_precalibrated_data() {
 
       // Add subsubitem:
       std::ostringstream label_hit;
-      label_hit << "hit #" << a_hit.get_hit_id() << " :"
-                << " GID = " << a_hit.get_geom_id()
-                << "  Baseline = ";
+      label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_hit.get_hit_id() << ": "
+				        // << " GID=" << a_hit.get_geom_id()
+								<< "[" << snemo::datamodel::om_label(a_hit.get_geom_id()) << "]"
+								<< " (" << snemo::datamodel::om_num(a_hit.get_geom_id())  << ")"
+                << " - Baseline = ";
       utils::root_utilities::get_prettified_amplitude(label_hit, a_hit.get_baseline(),
 																											a_hit.get_sigma_baseline());
-      label_hit << "  -  Amplitude = ";
+      label_hit << " - Amplitude = ";
       utils::root_utilities::get_prettified_amplitude(label_hit, a_hit.get_amplitude(),
 																											a_hit.get_sigma_amplitude());
 
-      label_hit << "  -  Charge = ";
+      label_hit << " - Charge = ";
       utils::root_utilities::get_prettified_charge(label_hit, a_hit.get_charge(),
 																									 a_hit.get_sigma_charge());
 
-      // label_hit << "  -  Time=xxx";
+      // label_hit << " - Time=xxx";
       // utils::root_utilities::get_prettified_time(label_hit, a_hit.get_time(),
       //                                            a_hit.get_sigma_time());
 
@@ -912,8 +929,11 @@ void browser_tracks::_update_precalibrated_data() {
       std::ostringstream label_hit;
       label_hit.precision(3);
       label_hit.setf(std::ios::fixed, std::ios::floatfield);
-      label_hit << "hit #" << a_hit.get_hit_id() << " :" << " GID = " << a_hit.get_geom_id();
-
+      label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_hit.get_hit_id() << ": "
+								// << " GID = " << a_hit.get_geom_id()
+								<< "[" << snemo::datamodel::gg_label(a_hit.get_geom_id()) << "]"
+								<< " (" << snemo::datamodel::gg_num(a_hit.get_geom_id())  << ")"
+								<< std::setprecision(1) << std::fixed;
 			if (a_hit.has_bottom_cathode_drift_time())
 				label_hit << "  -  Bottom drift time = " << a_hit.get_bottom_cathode_drift_time()/CLHEP::microsecond << " us";
 			else
@@ -1017,15 +1037,17 @@ void browser_tracks::_update_calibrated_data() {
       std::ostringstream label_hit;
       label_hit.precision(3);
       label_hit.setf(std::ios::fixed, std::ios::floatfield);
-      if (a_hit.get_auxiliaries().has_key("category")) {
-        label_hit << a_hit.get_auxiliaries().fetch_string("category") << " ";
-      }
-      label_hit << "hit #" << a_hit.get_hit_id() << " :"
-                << " GID=" << a_hit.get_geom_id()
-                << "  E=";
+      // if (a_hit.get_auxiliaries().has_key("category")) {
+      //   label_hit << a_hit.get_auxiliaries().fetch_string("category") << " ";
+      // }
+      label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_hit.get_hit_id() << ": "
+                // << " GID=" << a_hit.get_geom_id()
+								<< "[" << snemo::datamodel::om_label(a_hit.get_geom_id()) << "]"
+								<< " (" << snemo::datamodel::om_num(a_hit.get_geom_id())  << ")"
+                << "  Energy = ";
       utils::root_utilities::get_prettified_energy(label_hit, a_hit.get_energy(),
                                                    a_hit.get_sigma_energy());
-      label_hit << "  -  t=";
+      label_hit << "  -  Time = ";
       utils::root_utilities::get_prettified_time(label_hit, a_hit.get_time(),
                                                  a_hit.get_sigma_time());
 
@@ -1075,20 +1097,27 @@ void browser_tracks::_update_calibrated_data() {
       std::ostringstream label_hit;
       label_hit.precision(3);
       label_hit.setf(std::ios::fixed, std::ios::floatfield);
-      label_hit << "gg hit #" << std::setw(2) << std::setfill('0') << a_hit.get_id() << " :"
-                << " GID=" << a_hit.get_geom_id();
+      label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_hit.get_id() << ": "
+                // << " GID=" << a_hit.get_geom_id()
+								<< "[" << snemo::datamodel::gg_label(a_hit.get_geom_id()) << "]"
+								<< " (" << snemo::datamodel::gg_num(a_hit.get_geom_id())  << ")"
+								<< std::setprecision(1) << std::fixed;
+
 			if (datatools::is_valid(a_hit.get_r()))
-				label_hit << "  r = " << a_hit.get_r() / CLHEP::cm << "+/-"
-									<< a_hit.get_sigma_r() / CLHEP::cm << " cm,";
+				label_hit << " -  R = " << ((a_hit.get_r() < 9.95*CLHEP::mm) ? " " : "")
+									<< a_hit.get_r() / CLHEP::mm << "+/-"
+									<< a_hit.get_sigma_r() / CLHEP::mm << " mm";
 			else
-				label_hit << " r undefined,";
+				label_hit << " -  R = UNDEFINED   ";
+
 			if (datatools::is_valid(a_hit.get_z()))
-				label_hit << "  z = " << a_hit.get_z() / CLHEP::cm << "+/-"
+				label_hit << " - Z = " << a_hit.get_z() / CLHEP::cm << "+/-"
 									<< a_hit.get_sigma_z() / CLHEP::cm << " cm";
 			else
-				label_hit << " z undefined";
+				label_hit << " - Z = UNDEFINED   ";
+
 			if (a_hit.is_delayed()) {
-        label_hit << " [delay = " << a_hit.get_delayed_time() / CLHEP::microsecond << " us]";
+        label_hit << " - [delay = " << a_hit.get_delayed_time() / CLHEP::microsecond << " us]";
       }
 
       TGListTreeItem *item_hit = _tracks_list_box_->AddItem(item_tracker, label_hit.str().c_str(),
@@ -1225,6 +1254,9 @@ void browser_tracks::_update_tracker_clustering_data() {
       } else {
         label_cluster << "- delayed";
       }
+      label_cluster << " (time = ";
+      utils::root_utilities::get_prettified_time(label_cluster, a_cluster.get_cluster_time());
+      label_cluster << ")";
 
       TGListTreeItem *item_cluster =
           _tracks_list_box_->AddItem(item_solution, label_cluster.str().c_str());
@@ -1271,8 +1303,8 @@ void browser_tracks::_update_tracker_clustering_data() {
         std::ostringstream label_hit;
         label_hit.precision(3);
         label_hit.setf(std::ios::fixed, std::ios::floatfield);
-        label_hit << "Geiger hit #" << std::setw(2) << std::setfill('0') << a_gg_hit->get_id()
-                  << " (r, z) = (" << a_gg_hit->get_r() / CLHEP::cm << ", "
+        label_hit << "hit #" << std::setw(2) << std::setfill('0') << a_gg_hit->get_id() << ": "
+                  << "(R, Z) = (" << a_gg_hit->get_r() / CLHEP::cm << ", "
                   << a_gg_hit->get_z() / CLHEP::cm << ") cm";
 
         TGListTreeItem *item_hit = _tracks_list_box_->AddItem(
@@ -1430,16 +1462,15 @@ void browser_tracks::_update_tracker_trajectory_data() {
       bool is_best = false;
       //      datatools::properties & properties = a_trajectory.grab_auxiliaries();
       if (a_trajectory.get_fit_infos().has_chi2() and
-          a_trajectory.get_fit_infos().has_ndof() and
-          a_trajectory.get_fit_infos().has_pvalue()) {
+          a_trajectory.get_fit_infos().has_ndof()) {
         const double chi2 = a_trajectory.get_fit_infos().get_chi2();
         const size_t ndof = a_trajectory.get_fit_infos().get_ndof();
-        double pvalue =  a_trajectory.get_fit_infos().get_pvalue();
-        // pvalue = TMath::Prob(chi2, ndof);
+        double pvalue = a_trajectory.get_fit_infos().has_pvalue() ?
+					a_trajectory.get_fit_infos().get_pvalue() : TMath::Prob(chi2, ndof);
         // pvalue = gsl_sf_gamma_inc_Q(ndof/2., chi2/2);
         label_trajectory << " - chi2/ndf = " << std::setprecision(2) << std::fixed << chi2 << "/"
                          << std::setprecision(0) << ndof << std::setprecision(4) << std::fixed
-                         << ", p = " << std::scientific << pvalue; // << " (ROOT=" << TMath::Prob(chi2, ndof) << ")";
+                         << ", p = " << std::scientific << pvalue;
       }
       if (a_trajectory.get_fit_infos().has_t0()) {
         const double t0 =a_trajectory.get_fit_infos().get_t0();
@@ -1658,12 +1689,17 @@ void browser_tracks::_update_particle_track_data() {
     snemo::datamodel::particle_track & a_particle = particle.grab();
 
     // Add item:
+    std::string hex_str;
     size_t item_color = 0;
     std::ostringstream label_particle;
     label_particle << "Particle #" << a_particle.get_track_id();
     if (a_particle.has_trajectory()) {
       if (a_particle.get_trajectory().has_cluster()) {
         label_particle << " (cluster #" << a_particle.get_trajectory().get_cluster().get_hit_id() << ")";
+        const datatools::properties & prop = a_particle.get_trajectory().get_cluster().get_auxiliaries();
+        if (prop.has_key(browser_tracks::COLOR_FLAG)) {
+          prop.fetch(browser_tracks::COLOR_FLAG, hex_str);
+        }
       }
     }
     if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_NEUTRAL) {
@@ -1682,7 +1718,8 @@ void browser_tracks::_update_particle_track_data() {
     // Get particle auxiliaries:
     datatools::properties & a_auxiliaries = a_particle.grab_auxiliaries();
     // item_color = utils::root_utilities::get_fade_color_from(item_color, 0.5);
-    std::string hex_str = utils::root_utilities::get_hex_color(item_color);
+    if (hex_str.empty())
+      hex_str = utils::root_utilities::get_hex_color(item_color);
     if (a_auxiliaries.has_key(browser_tracks::COLOR_FLAG)) {
       a_auxiliaries.fetch(browser_tracks::COLOR_FLAG, hex_str);
     }
@@ -1783,10 +1820,13 @@ void browser_tracks::_update_particle_track_data() {
         if (a_hit.get_auxiliaries().has_key("category")) {
           label_hit << a_hit.get_auxiliaries().fetch_string("category") << " ";
         }
-        label_hit << "hit #" << a_hit.get_hit_id() << " - E = ";
+        label_hit << "hit #" << a_hit.get_hit_id() << ": "
+                  << "[" << snemo::datamodel::om_label(a_hit.get_geom_id()) << "]"
+                  << " (" << snemo::datamodel::om_num(a_hit.get_geom_id())  << ")"
+                  << "  Energy = ";
         utils::root_utilities::get_prettified_energy(label_hit, a_hit.get_energy(),
                                                      a_hit.get_sigma_energy());
-        label_hit << " - t = ";
+        label_hit << " - Time = ";
         utils::root_utilities::get_prettified_time(label_hit, a_hit.get_time(),
                                                    a_hit.get_sigma_time());
 

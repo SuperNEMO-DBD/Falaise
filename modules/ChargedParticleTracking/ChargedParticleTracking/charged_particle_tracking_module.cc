@@ -13,9 +13,13 @@
 // - Bayeux/geomtools:
 #include <bayeux/geomtools/geometry_service.h>
 #include <bayeux/geomtools/manager.h>
+// - ROOT
+#include <TFile.h>
+#include <TROOT.h>
 
 // This project (Falaise):
 #include <falaise/property_set.h>
+#include <falaise/snemo/datamodels/event_header.h>
 #include <falaise/snemo/datamodels/calibrated_data.h>
 #include <falaise/snemo/datamodels/data_model.h>
 #include <falaise/snemo/datamodels/particle_track_data.h>
@@ -68,9 +72,11 @@ namespace snemo {
    
       falaise::property_set ps{setup_};
 
+      EHTag_  = ps.get<std::string>("EH_label", snedm::labels::event_header());
       CDTag_  = ps.get<std::string>("CD_label", snedm::labels::calibrated_data());
       TTDTag_ = ps.get<std::string>("TTD_label", snedm::labels::tracker_trajectory_data());
       PTDTag_ = ps.get<std::string>("PTD_label", snedm::labels::particle_track_data());
+      DT_LOG_DEBUG(get_logging_priority(), "EHTag  = '" << EHTag_ << "'");
       DT_LOG_DEBUG(get_logging_priority(), "CDTag  = '" << CDTag_ << "'");
       DT_LOG_DEBUG(get_logging_priority(), "TTDTag = '" << TTDTag_ << "'");
       DT_LOG_DEBUG(get_logging_priority(), "PTDTag = '" << PTDTag_ << "'");
@@ -106,6 +112,17 @@ namespace snemo {
           DT_THROW_IF(true, std::logic_error, "Driver '" << id << "' does not exist !");
         }
       }
+
+      std::string output_filename_ = ps.get<std::string>("root_filename", "");
+
+      if (!output_filename_.empty()) {
+        datatools::fetch_path_with_env(output_filename_);
+        output_file_ = new TFile (output_filename_.c_str(), "RECREATE");
+      } else gROOT->cd();
+
+      if (CAAlgo_)
+	CAAlgo_->initialize_histograms(PTDTag_);
+
       // Tag the module as initialized :
       _set_initialized(true);
     }
@@ -129,6 +146,17 @@ namespace snemo {
     charged_particle_tracking_module::~charged_particle_tracking_module()
     {
       if (is_initialized()) {
+
+	if (output_file_->IsOpen()) {
+
+	  output_file_->cd();
+
+	  if (CAAlgo_)
+	    CAAlgo_->save_histograms();
+
+	  output_file_->Close();
+	}
+
         charged_particle_tracking_module::reset();
       }
     }
@@ -142,8 +170,12 @@ namespace snemo {
       namespace snedm = snemo::datamodel;
 
       // Get required input products
+      const auto & the_event_header_data = event.get<snedm::event_header>(EHTag_);
       const auto & the_calibrated_data = event.get<snedm::calibrated_data>(CDTag_);
       const auto & the_tracker_trajectory_data = event.get<snedm::tracker_trajectory_data>(TTDTag_);
+
+      // Retrieve current event ID
+      event_id_ = the_event_header_data.get_id();
 
       // Create or reset output bank
       auto & the_particle_track_data =
@@ -177,6 +209,10 @@ namespace snemo {
           particle_track_data_.isolatedCalorimeters().push_back(caloHit);
         }
         return;
+      }
+
+      if (CAAlgo_) {
+	CAAlgo_->set_event_id(event_id_);
       }
 
       const snedm::tracker_trajectory_solution & a_solution =

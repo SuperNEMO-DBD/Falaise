@@ -35,6 +35,7 @@
 
 #include <mctools/utils.h>
 
+#include <TColor.h>
 #include <TDatime.h>
 #include <TLatex.h>
 #include <TObjArray.h>
@@ -329,16 +330,27 @@ namespace snemo {
 	    continue;
 	  }
 
-	  // Get color from charge
 	  size_t color = 0;
-	  if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_NEUTRAL) {
-	    color = style_manager::get_instance().get_particle_color("gamma");
-	  } else if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_NEGATIVE) {
-	    color = style_manager::get_instance().get_particle_color("electron");
-	  } else if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_POSITIVE) {
-	    color = style_manager::get_instance().get_particle_color("positron");
-	  } else if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_UNDEFINED) {
-	    color = style_manager::get_instance().get_particle_color("alpha");
+
+	  // // Get color from charge
+	  // if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_NEUTRAL) {
+	  //   color = style_manager::get_instance().get_particle_color("gamma");
+	  // } else if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_NEGATIVE) {
+	  //   color = style_manager::get_instance().get_particle_color("electron");
+	  // } else if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_POSITIVE) {
+	  //   color = style_manager::get_instance().get_particle_color("positron");
+	  // } else if (a_particle.get_charge() == snemo::datamodel::particle_track::CHARGE_UNDEFINED) {
+	  //   color = style_manager::get_instance().get_particle_color("alpha");
+	  // }
+
+	  // Get color from cluster
+	  if (a_particle.has_trajectory()) {
+	    const datatools::properties & prop = a_particle.get_trajectory().get_cluster().get_auxiliaries();
+	    if (prop.has_key(browser_tracks::COLOR_FLAG)) {
+	      std::string hex_str;
+	      prop.fetch(browser_tracks::COLOR_FLAG, hex_str);
+	      color = TColor::GetColor(hex_str.c_str());
+	    }
 	  }
 
 	  // Show reconstructed vertices

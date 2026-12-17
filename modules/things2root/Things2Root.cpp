@@ -930,7 +930,7 @@ dpp::base_module::process_status Things2Root::process(datatools::things& workIte
       ws_->pcdcalomodule.push_back(pcd_calo_hit.get_geom_id().get(0));
       ws_->pcdcaloside.push_back(pcd_calo_hit.get_geom_id().get(1));
 
-      if (pcd_calo_hit.get_geom_id().get_type() == digi_calo_geom_type) {
+      if (pcd_calo_hit.get_geom_id().get_type() == calo_geom_type) {
         // CALO
         ws_->pcdcalotype.push_back(0);
         ws_->pcdcalocolumn.push_back(pcd_calo_hit.get_geom_id().get(2));

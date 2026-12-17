@@ -108,11 +108,17 @@ namespace snemo {
       /// Check if the anode drift time is stored as an auxiliary property
       bool has_anode_time() const;
 
-      /// Store the anode drift time as an auxiliary property
+      /// Store the anode time as an auxiliary property
       void set_anode_time(double);
 
-      /// Get the anode drift time from a stored auxiliary property
+      /// Get the anode time from a stored auxiliary property
       double get_anode_time() const;
+
+      /// Store the anode drift time as an auxiliary property
+      void set_anode_drift_time(double);
+
+      /// Get the anode drift time from a stored auxiliary property
+      double get_anode_drift_time() const;
 
       /// Interface to deal with trait bits
       bool get_trait_bit(uint32_t trait) const;
