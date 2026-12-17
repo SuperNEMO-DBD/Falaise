@@ -52,8 +52,8 @@ namespace snemo {
     {
       double cluster_time = datatools::invalid_real_double();
 
-      if (get_auxiliaries().has_key(cluster_time_key()))
-	cluster_time = get_auxiliaries().fetch_real(cluster_time_key());
+      DT_THROW_IF(!get_auxiliaries().has_key(cluster_time_key()),
+		  std::logic_error, "cluster time has not been computed !");
 
       return cluster_time;
     }
