@@ -41,9 +41,12 @@
 // - Boost:
 // - Bayeux/dpp:
 #include <dpp/base_module.h>
+#include <datatools/event_id.h>
 
 #include "falaise/snemo/services/geometry.h"
 #include "falaise/snemo/services/service_handle.h"
+
+class TFile;
 
 namespace snemo {
 
@@ -100,10 +103,14 @@ namespace snemo {
   
       snemo::service_handle<snemo::geometry_svc> geoManager_;  //!< The geometry manager
 
+      std::string EHTag_;   //!< The label of the event header data bank
       std::string CDTag_;   //!< The label of the calibrated data bank
       std::string TTDTag_;  //!< The label of the tracker trajectory data bank
       std::string PTDTag_;  //!< The label of the particle track data bank
 			int counter_ = 0;
+
+      // Current event ID
+      datatools::event_id event_id_;
 
       /// Vertex Extrapolation Driver :
       std::unique_ptr<snemo::reconstruction::vertex_extrapolation_driver> VEAlgo_;
@@ -116,6 +123,9 @@ namespace snemo {
 
       /// Alpha Finder Driver :
       std::unique_ptr<snemo::reconstruction::alpha_finder_driver> AFAlgo_;
+
+      /// Output ROOT debug file
+      TFile *output_file_;
 
       // Macro to automate the registration of the module :
       DPP_MODULE_REGISTRATION_INTERFACE(charged_particle_tracking_module)

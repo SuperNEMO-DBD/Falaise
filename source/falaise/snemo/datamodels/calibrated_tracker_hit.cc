@@ -15,6 +15,11 @@ namespace {
     return key;
   }
 
+  const std::string & anode_drift_time_key() {
+    static const std::string key("anode_drift_time");
+    return key;
+  }
+
   // const std::string& bottom_cathode_time_key() {
   //  static const std::string key("bottom_cathode_time");
   //  return key;
@@ -171,6 +176,21 @@ namespace snemo {
       if (get_auxiliaries().has_key(anode_time_key())) {
         if (get_auxiliaries().is_real(anode_time_key())) {
           return get_auxiliaries().fetch_real(anode_time_key());
+        }
+      }
+      return datatools::invalid_real();
+    }
+
+    void calibrated_tracker_hit::set_anode_drift_time(double anode_drift_time)
+    {
+      grab_auxiliaries().update(anode_drift_time_key(), anode_drift_time);
+    }
+
+    double calibrated_tracker_hit::get_anode_drift_time() const
+    {
+      if (get_auxiliaries().has_key(anode_drift_time_key())) {
+        if (get_auxiliaries().is_real(anode_drift_time_key())) {
+          return get_auxiliaries().fetch_real(anode_drift_time_key());
         }
       }
       return datatools::invalid_real();
