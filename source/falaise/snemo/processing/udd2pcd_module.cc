@@ -944,7 +944,7 @@ namespace snemo {
           const double sample_y2 = a_udd_calo_waveform[sample_x2];
           const double pol1_a = (sample_y2-sample_y1)/(sample_x2-sample_x1);
           const double pol1_b = sample_y1-pol1_a*sample_x1;
-          swmeas_falling_time_cfd_sample = (cfd_threshold_adc-pol1_b)/pol1_a;
+	  swmeas_falling_time_cfd_sample = (pol1_a != 0) ? (cfd_threshold_adc-pol1_b)/pol1_a : (sample_x1+sample_x2)/2;
         }
 
         const double time_tdc = a_udd_calo_hit->get_timestamp() * CALORIMETER_TDC_TICK;
@@ -1268,7 +1268,7 @@ namespace snemo {
           const double sample_y2 = a_pcd_calo_waveform[sample_x2];
           const double pol1_a = (sample_y2-sample_y1)/(sample_x2-sample_x1);
           const double pol1_b = sample_y1-pol1_a*sample_x1;
-          swmeas_falling_time_cfd_sample = (cfd_threshold_adc-pol1_b)/pol1_a;
+	  swmeas_falling_time_cfd_sample = (pol1_a != 0) ? (cfd_threshold_adc-pol1_b)/pol1_a : (sample_x1+sample_x2)/2;
         }
 
         const double time_tdc = a_udd_calo_hit->get_timestamp() * CALORIMETER_TDC_TICK;
