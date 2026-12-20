@@ -203,6 +203,7 @@ namespace snemo {
       memset(_calo_pedestal_sum_, 0, sizeof(_calo_pedestal_sum_));
       memset(_calo_pedestal_stats_, 0, sizeof(_calo_pedestal_stats_));
       _calo_pedestal_histo_ = new TH2F (Form("calo_pedestal_histo_%s",_pcd_output_tag_.c_str()), ";OM;", 712, 0, 712, 1024, 0, 1024);
+      _calo_pedestal_sum_histo_ = new TH2F (Form("calo_pedestal_sum_histo_%s",_pcd_output_tag_.c_str()), ";OM;", 712, 0, 712, 1024, 0, 1024);
       _calo_pedestal_stats_histo_ = new TH2F (Form("calo_pedestal_stats_histo_%s",_pcd_output_tag_.c_str()), ";OM;", 712, 0, 712, 1024, 0, 1024);
 
       // baseline histograms
@@ -265,10 +266,12 @@ namespace snemo {
 	  for (int cell=0; cell<1024; cell++)
 	    if (_calo_pedestal_stats_[om][cell] != 0) {
 	      _calo_pedestal_histo_->SetBinContent(1+om, 1+cell, _calo_pedestal_sum_[om][cell]/_calo_pedestal_stats_[om][cell]);
+	      _calo_pedestal_sum_histo_->SetBinContent(1+om, 1+cell, _calo_pedestal_sum_[om][cell]);
 	      _calo_pedestal_stats_histo_->SetBinContent(1+om, 1+cell, _calo_pedestal_stats_[om][cell]);
 	    }
 
 	_calo_pedestal_histo_->Write("calo_pedestal_histo", TObject::kOverwrite);
+	_calo_pedestal_sum_histo_->Write("calo_pedestal_sum_histo", TObject::kOverwrite);
 	_calo_pedestal_stats_histo_->Write("calo_pedestal_stats_histo", TObject::kOverwrite);
 
 	_calo_baseline_mean_->Write("calo_baseline_mean", TObject::kOverwrite);

@@ -208,6 +208,7 @@ namespace snemo {
       double _calo_pedestal_sum_[712][1024];
       double _calo_pedestal_stats_[712][1024];
       TH2F *_calo_pedestal_histo_;
+      TH2F *_calo_pedestal_sum_histo_;
       TH2F *_calo_pedestal_stats_histo_;
 
       TH2F *_calo_baseline_mean_;
